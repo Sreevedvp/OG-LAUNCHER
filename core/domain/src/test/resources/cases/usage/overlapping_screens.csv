@@ -1,0 +1,7 @@
+# A new screen of the same app opens before the old one has gone.
+RESUMED|shop|List|0
+RESUMED|shop|Item|8000
+PAUSED|shop|List|8200
+PAUSED|shop|Item|40000
+=>
+shop|0|40000

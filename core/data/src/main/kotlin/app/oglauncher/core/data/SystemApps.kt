@@ -37,6 +37,19 @@ class SystemApps @Inject constructor(@ApplicationContext private val context: Co
         SystemRole.MUSIC -> category(Intent.CATEGORY_APP_MUSIC)
     }
 
+    /** Apps no lock or limit may ever take away: calls, settings, alarms and ourselves. */
+    fun alwaysAllowed(): Set<String> = setOfNotNull(
+        packageFor(SystemRole.PHONE),
+        context.getSystemService(TelecomManager::class.java)?.systemDialerPackage,
+        packageFor(SystemRole.SETTINGS),
+        packageFor(SystemRole.CLOCK),
+        ownPackage,
+    )
+
+    /** False on a phone whose phone app we cannot find. Locking it could cut someone off. */
+    fun callsAreSafe(): Boolean =
+        packageFor(SystemRole.PHONE) != null || !context.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)
+
     fun roles(): Map<String, SystemRole> =
         SystemRole.entries.reversed().mapNotNull { role -> packageFor(role)?.let { it to role } }.toMap()
 

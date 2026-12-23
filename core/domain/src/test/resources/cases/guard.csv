@@ -1,0 +1,25 @@
+# name | on screen | lock allows (- = no lock) | in call | limit app:used/minutes:block or warn | expected
+# In every case: chat, video, music, dialer, settings, clock and maps can be opened by a person.
+# dialer, settings, clock and home are never stopped.
+no lock, no limit|chat|-|no||ALLOW
+lock stops an app|video|music|no||LOCK video
+lock lets an allowed app through|music|music|no||ALLOW
+lock with nothing allowed still allows the phone|dialer||no||ALLOW
+lock with nothing allowed still allows settings|settings||no||ALLOW
+lock with nothing allowed still allows alarms|clock||no||ALLOW
+our own home screen is fine|home||no||ALLOW
+nothing on screen||music|no||ALLOW
+keyboard and system windows get through|keyboard,systemui,permissions||no||ALLOW
+a call pauses the lock|video||yes||ALLOW
+internet call inside a blocked app|chat||yes||ALLOW
+split screen, one app not allowed|music,video|music|no||LOCK video
+split screen, both allowed|music,maps|music,maps|no||ALLOW
+limit reached and set to block|chat|-|no|chat:30/30:block|LIMIT chat
+limit reached but only warns|chat|-|no|chat:30/30:warn|ALLOW
+limit not reached|chat|-|no|chat:29/30:block|ALLOW
+limit of another app|video|-|no|chat:30/30:block|ALLOW
+whole phone limit stops any app|video|-|no|*:60/60:block|LIMIT video
+whole phone limit never stops the phone app|dialer|-|no|*:60/60:block|ALLOW
+a call pauses limits too|chat|-|yes|chat:30/30:block|ALLOW
+allowed in the lock but over its limit|chat|chat|no|chat:30/30:block|LIMIT chat
+lock is named before the limit|chat|music|no|chat:30/30:block|LOCK chat

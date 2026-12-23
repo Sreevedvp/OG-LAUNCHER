@@ -1,0 +1,104 @@
+package app.oglauncher.home.focus
+
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import app.oglauncher.core.data.RunningLock
+import app.oglauncher.core.design.R as DesignR
+import app.oglauncher.core.domain.limits.LimitStage
+import app.oglauncher.core.domain.limits.LimitStatus
+import app.oglauncher.core.domain.usage.UsageSummary
+import app.oglauncher.home.R
+
+/** Everything Focus says outside the app. */
+object FocusNotices {
+    const val WATCHING_ID = 1
+    private const val FINISHED_ID = 2
+    private const val LIMIT_ID = 100
+    private const val QUIET = "watching"
+    private const val ALERTS = "alerts"
+
+    fun allowed(context: Context): Boolean =
+        Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+    fun watching(context: Context, lock: RunningLock?): Notification {
+        channels(context)
+        return NotificationCompat.Builder(context, QUIET)
+            .setSmallIcon(DesignR.drawable.ic_og_mark)
+            .setContentTitle(context.getString(if (lock != null) R.string.lock_running else R.string.limits_running))
+            .setContentIntent(open(context))
+            .setOngoing(true)
+            .setSilent(true)
+            .apply {
+                if (lock != null) {
+                    // Android counts down by itself, so nothing has to be redrawn.
+                    setUsesChronometer(true)
+                    setChronometerCountDown(true)
+                    setWhen(lock.timer.saved.wall + lock.timer.remaining)
+                    setShowWhen(true)
+                }
+            }.build()
+    }
+
+    fun update(context: Context, lock: RunningLock?) = post(context, WATCHING_ID, watching(context, lock))
+
+    fun lockFinished(context: Context) = post(
+        context, FINISHED_ID,
+        alert(context, context.getString(R.string.lock_finished), context.getString(R.string.lock_finished_text)),
+    )
+
+    fun limit(context: Context, status: LimitStatus, app: String?) {
+        val name = app ?: context.getString(R.string.whole_phone)
+        val title = context.getString(if (status.stage == LimitStage.REACHED) R.string.limit_reached else R.string.limit_near, name)
+        val text = context.getString(R.string.limit_used, UsageSummary.duration(status.usedMs), UsageSummary.duration(status.allowedMs))
+        post(context, LIMIT_ID + (status.rule.id % 1000).toInt(), alert(context, title, text))
+    }
+
+    private fun alert(context: Context, title: String, text: String): Notification {
+        channels(context)
+        return NotificationCompat.Builder(context, ALERTS)
+            .setSmallIcon(DesignR.drawable.ic_og_mark)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setContentIntent(open(context))
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .build()
+    }
+
+    private fun post(context: Context, id: Int, notification: Notification) {
+        if (!allowed(context)) return
+        try {
+            NotificationManagerCompat.from(context).notify(id, notification)
+        } catch (_: SecurityException) {
+            // Withdrawn a moment ago.
+        }
+    }
+
+    private fun open(context: Context) = PendingIntent.getActivity(
+        context, 0, Intent(context, FocusActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    private fun channels(context: Context) = context.getSystemService(NotificationManager::class.java).createNotificationChannels(
+        listOf(
+            NotificationChannel(QUIET, context.getString(R.string.channel_watching), NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(ALERTS, context.getString(R.string.channel_alerts), NotificationManager.IMPORTANCE_HIGH),
+        ),
+    )
+}
+
+/** Picks a lock or limit up again after a restart or an update. */
+class RestartReceiver : android.content.BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) GuardService.ensure(context)
+    }
+}

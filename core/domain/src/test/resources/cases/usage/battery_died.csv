@@ -1,0 +1,11 @@
+# The phone switched off during a video. Nobody knows when, so that visit is dropped.
+RESUMED|chat|List|0
+PAUSED|chat|List|60000
+RESUMED|video|Player|61500
+SHUTDOWN|||120000
+STARTUP|||900000
+RESUMED|mail|Inbox|905000
+PAUSED|mail|Inbox|965000
+=>
+chat|0|60000
+mail|905000|965000

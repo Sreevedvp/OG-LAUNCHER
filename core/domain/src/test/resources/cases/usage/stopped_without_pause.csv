@@ -1,0 +1,7 @@
+# Some phones report the end of a screen twice, or for a screen that never began.
+PAUSED|chat|List|500
+RESUMED|chat|List|1000
+PAUSED|chat|List|31000
+PAUSED|chat|List|31500
+=>
+chat|1000|31000

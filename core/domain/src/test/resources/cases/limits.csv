@@ -1,0 +1,18 @@
+# name | rule app (* = whole phone) | minutes | days | day | used, app:minutes | snoozes | stage | minutes left
+nothing used|chat|30|all|MONDAY||0|CLEAR|30
+half used|chat|30|all|MONDAY|chat:15|0|CLEAR|15
+just under the warning|chat|50|all|MONDAY|chat:39|0|CLEAR|11
+warning at eighty percent|chat|50|all|MONDAY|chat:40|0|WARN|10
+one minute left|chat|30|all|MONDAY|chat:29|0|WARN|1
+reached exactly|chat|30|all|MONDAY|chat:30|0|REACHED|0
+far over|chat|30|all|MONDAY|chat:300|0|REACHED|0
+other apps do not count|chat|30|all|MONDAY|video:200|0|CLEAR|30
+whole phone adds everything up|*|60|all|FRIDAY|chat:20,video:30,maps:10|0|REACHED|0
+whole phone close to the limit|*|60|all|FRIDAY|chat:20,video:30|0|WARN|10
+one snooze gives ten more|chat|30|all|MONDAY|chat:30|1|CLEAR|10
+two snoozes give twenty more|chat|30|all|MONDAY|chat:45|2|WARN|5
+a third snooze gives nothing|chat|30|all|MONDAY|chat:50|3|REACHED|0
+rule rests at the weekend|chat|30|MONDAY,TUESDAY|SATURDAY|chat:300|0|NONE|0
+rule works on its day|chat|30|MONDAY,TUESDAY|TUESDAY|chat:300|0|REACHED|0
+a one minute limit|chat|1|all|SUNDAY|chat:1|0|REACHED|0
+a rule of zero minutes is ignored|chat|0|all|SUNDAY|chat:1|0|NONE|0

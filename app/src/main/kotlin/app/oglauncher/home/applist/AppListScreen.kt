@@ -100,6 +100,7 @@ fun AppListScreen(
     onPin: (AppRow) -> Unit,
     onUninstall: (AppRow) -> Unit,
     onInfo: (AppRow) -> Unit,
+    onLimit: (AppRow) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
@@ -163,6 +164,7 @@ fun AppListScreen(
                             onPin = { menuFor = null; onPin(entry.app) },
                             onUninstall = { menuFor = null; onUninstall(entry.app) },
                             onInfo = { menuFor = null; onInfo(entry.app) },
+                            onLimit = { menuFor = null; onLimit(entry.app) },
                         )
                     }
                 }
@@ -238,6 +240,7 @@ private fun AppRowItem(
     onPin: () -> Unit,
     onUninstall: () -> Unit,
     onInfo: () -> Unit,
+    onLimit: () -> Unit,
 ) {
     val app = entry.app
     val art = rememberAppArt(app)
@@ -294,6 +297,7 @@ private fun AppRowItem(
             ) {
                 if (!pinned) MenuItem(stringResource(R.string.pin), onPin)
                 if (!app.isSystem) MenuItem(stringResource(R.string.uninstall), onUninstall)
+                MenuItem(stringResource(R.string.set_limit), onLimit)
                 MenuItem(stringResource(R.string.app_info), onInfo)
             }
         }

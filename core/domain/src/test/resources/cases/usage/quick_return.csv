@@ -1,0 +1,10 @@
+# Back within a second is the same visit. After that it is a new one.
+RESUMED|chat|List|0
+PAUSED|chat|List|10000
+RESUMED|chat|List|10900
+PAUSED|chat|List|20000
+RESUMED|chat|List|22000
+PAUSED|chat|List|30000
+=>
+chat|0|20000
+chat|22000|30000

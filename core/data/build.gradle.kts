@@ -32,6 +32,8 @@ dependencies {
     ksp(libs.hilt.compiler)
     api(libs.coroutines.android)
 
+    androidTestImplementation(libs.room.testing)
+    androidTestImplementation(libs.androidx.datastore)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)
 }

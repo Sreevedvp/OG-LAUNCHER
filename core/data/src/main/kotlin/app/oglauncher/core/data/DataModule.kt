@@ -8,6 +8,8 @@ import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import app.oglauncher.core.data.db.AppDao
+import app.oglauncher.core.data.db.LimitDao
+import app.oglauncher.core.data.db.LockDao
 import app.oglauncher.core.data.db.OgDatabase
 import app.oglauncher.core.data.db.TileDao
 import app.oglauncher.core.data.db.UsageDao
@@ -46,6 +48,12 @@ internal object DataModule {
 
     @Provides
     fun usageDao(database: OgDatabase): UsageDao = database.usageDao()
+
+    @Provides
+    fun lockDao(database: OgDatabase): LockDao = database.lockDao()
+
+    @Provides
+    fun limitDao(database: OgDatabase): LimitDao = database.limitDao()
 
     @Provides
     @Singleton

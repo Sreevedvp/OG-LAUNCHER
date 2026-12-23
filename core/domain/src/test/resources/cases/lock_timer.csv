@@ -1,0 +1,18 @@
+# name | saved remaining | saved wall | saved elapsed | saved boot | now wall | now elapsed | now boot | expected remaining
+# Times are in minutes.
+nothing happened yet|60|1000|100|1|1000|100|1|60
+half an hour later|60|1000|100|1|1030|130|1|30
+finished exactly|60|1000|100|1|1060|160|1|0
+long past the end|60|1000|100|1|2000|1100|1|0
+clock set forward a day does nothing|60|1000|100|1|2440|110|1|50
+clock set back a day does nothing|60|1441|100|1|11|110|1|50
+time zone change does nothing|45|1000|100|1|1330|105|1|40
+restart, ten minutes passed|60|1000|100|1|1010|0|2|50
+restart right away|60|1000|100|1|1000|0|2|60
+restart after the lock would have ended|60|1000|100|1|1090|1|2|0
+restart with the clock set back cannot add time|60|1000|100|1|900|1|2|60
+restart with the clock set forward ends early|60|1000|100|1|5000|1|2|0
+two restarts between saves|60|1000|100|1|1020|2|3|40
+boot number unreadable but the phone restarted|60|1000|100|0|1010|3|0|50
+phone off all night|240|1000|100|1|1500|1|2|0
+the longest lock there is|240|1000|100|1|1001|101|1|239

@@ -44,6 +44,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
+import app.oglauncher.core.data.RunningLock
 import app.oglauncher.core.data.db.AppRow
 import app.oglauncher.core.design.Accent
 import app.oglauncher.core.design.Og
@@ -51,6 +52,8 @@ import app.oglauncher.core.design.OgTheme
 import app.oglauncher.core.design.Turnstile
 import app.oglauncher.home.applist.AppListScreen
 import app.oglauncher.home.art.LocalAppArt
+import app.oglauncher.home.focus.FocusActivity
+import app.oglauncher.home.focus.LockedStart
 import app.oglauncher.home.nav.OgNavBar
 import app.oglauncher.home.nav.revealFromBottom
 import app.oglauncher.home.start.StartScreen
@@ -76,7 +79,9 @@ class MainActivity : ComponentActivity() {
             }
             CompositionLocalProvider(LocalAppArt provides viewModel.art) {
                 OgTheme(Accent.named(state.settings.accent), state.settings.lightTheme, state.settings.softTiles, state.settings.darkTiles) {
-                    Launcher(state, viewModel, homePresses)
+                    val lock by viewModel.lock.collectAsStateWithLifecycle()
+                    val running = lock
+                    if (running == null) Launcher(state, viewModel, homePresses) else Locked(state, running, viewModel)
                 }
             }
         }
@@ -86,6 +91,24 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         if (intent.hasCategory(Intent.CATEGORY_HOME)) homePresses.tryEmit(Unit)
     }
+}
+
+@Composable
+private fun Locked(state: LauncherState, lock: RunningLock, viewModel: LauncherViewModel) {
+    val context = LocalContext.current
+    val view = LocalView.current
+    val actions = remember(context, view) { AppActions(context, view) }
+    LifecycleResumeEffect(Unit) {
+        viewModel.guard()
+        onPauseOrDispose { }
+    }
+    LockedStart(
+        lock, state.apps.filter { it.packageName in lock.allowed },
+        onOpen = { actions.open(it) },
+        onAskExit = { viewModel.askToExit() },
+        onStay = { viewModel.stayLocked() },
+        onEnd = { viewModel.endLock() },
+    )
 }
 
 private const val START = 0
@@ -126,6 +149,7 @@ private fun Launcher(state: LauncherState, viewModel: LauncherViewModel, homePre
     // Coming back from an app: swing the page in again.
     LifecycleResumeEffect(Unit) {
         viewModel.refreshUsage()
+        viewModel.guard()
         if (opening || turnstile.isAway) {
             opening = false
             scope.launch { turnstile.arrive() }
@@ -214,6 +238,7 @@ private fun Launcher(state: LauncherState, viewModel: LauncherViewModel, homePre
                     },
                     onUninstall = { actions.uninstall(it) },
                     onInfo = { actions.showInfo(it) },
+                    onLimit = { context.startActivity(FocusActivity.limitIntent(context, it.packageName)) },
                 )
             }
         }

@@ -80,4 +80,66 @@
         <item quantity="other">opened %d times</item>
     </plurals>
     <string name="opens_and_longest">%1$s, longest %2$s</string>
+
+    <string name="focus_label">Focus</string>
+    <string name="focus_header">FOCUS</string>
+    <string name="lock_tab">lock</string>
+    <string name="limits_tab">limits</string>
+    <string name="locked_title">focus time left</string>
+    <string name="start_lock">start lock</string>
+    <string name="lock_honest">Lock mode helps you stick to your decision. It can still be got around in Settings, on purpose.</string>
+    <string name="allowed_apps">apps you can use</string>
+    <string name="allowed_help">Phone, clock and Settings always work, and calls always come through.</string>
+    <string name="locks_done">locks done</string>
+    <string name="time_focused">focused</string>
+    <string name="day_streak">day streak</string>
+    <plurals name="attempts">
+        <item quantity="one">%d try to open something else</item>
+        <item quantity="other">%d tries to open something else</item>
+    </plurals>
+    <string name="emergency_call">emergency call</string>
+    <string name="end_early">hold 10 seconds to end early</string>
+    <string name="stay_locked">stay focused</string>
+    <string name="end_in">you can end in %1$s</string>
+    <string name="end_now">end lock now</string>
+    <string name="need_home">Make OG Launcher your home screen</string>
+    <string name="need_usage">Allow usage access, to see which app is open</string>
+    <string name="need_notices">Allow notifications, for warnings</string>
+    <string name="need_battery">Recommended: turn off battery optimisation, so your phone does not stop the lock</string>
+    <string name="need_phone">Your phone app could not be found, so lock mode is off to keep calls safe.</string>
+
+    <string name="blocked_by_lock">%1$s can wait</string>
+    <string name="blocked_by_limit">that\u2019s it for %1$s today</string>
+    <string name="blocked_by_limit_text">You reached the limit you set.</string>
+    <string name="back_to_start">back to start</string>
+    <string name="snooze">%1$d more minutes (%2$d left today)</string>
+
+    <string name="set_limit">set a limit</string>
+    <string name="limits_empty">No limits yet. Get a warning at 80 percent, and again when the time is up.</string>
+    <string name="add_app_limit">limit an app</string>
+    <string name="add_phone_limit">limit the whole phone</string>
+    <string name="choose_app">which app?</string>
+    <string name="whole_phone">Whole phone</string>
+    <string name="limit_days">On these days</string>
+    <string name="limit_then">When the time is up</string>
+    <string name="only_warn">warn me</string>
+    <string name="block_it">block it</string>
+    <string name="warn_help">You get a notification. The app keeps working.</string>
+    <string name="block_help">The app closes for today. You can add 10 minutes, twice a day.</string>
+    <string name="then_warns">then warns</string>
+    <string name="then_blocks">then blocks</string>
+    <string name="save">save</string>
+    <string name="remove_limit">remove limit</string>
+    <string name="less">Less time</string>
+    <string name="more">More time</string>
+    <string name="limit_near">%1$s: almost at your limit</string>
+    <string name="limit_reached">%1$s: time is up</string>
+    <string name="limit_used">%1$s of %2$s used</string>
+
+    <string name="channel_watching">Lock and limits running</string>
+    <string name="channel_alerts">Limit warnings</string>
+    <string name="lock_running">Focus lock is on</string>
+    <string name="limits_running">Keeping an eye on your limits</string>
+    <string name="lock_finished">Lock finished</string>
+    <string name="lock_finished_text">Well done. Everything is open again.</string>
 </resources>

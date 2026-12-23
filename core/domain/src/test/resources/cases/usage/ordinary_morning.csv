@@ -1,0 +1,10 @@
+# Unlock, chat, look at a second screen in the same app, then video until the screen goes off.
+RESUMED|chat|List|1000
+PAUSED|chat|List|61000
+RESUMED|chat|Conversation|61040
+PAUSED|chat|Conversation|181000
+RESUMED|video|Player|181200
+SCREEN_OFF|||781200
+=>
+chat|1000|181000
+video|181200|781200

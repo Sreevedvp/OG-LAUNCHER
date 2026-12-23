@@ -1,9 +1,13 @@
 package app.oglauncher.home
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.oglauncher.core.data.AppRepository
+import app.oglauncher.core.data.LimitRepository
+import app.oglauncher.core.data.LockRepository
 import app.oglauncher.core.data.OgSettings
+import app.oglauncher.core.data.RunningLock
 import app.oglauncher.core.data.SettingsRepository
 import app.oglauncher.core.data.SystemApps
 import app.oglauncher.core.data.SystemRole
@@ -14,16 +18,19 @@ import app.oglauncher.core.domain.apps.AppIndex
 import app.oglauncher.core.domain.apps.LetterGroup
 import app.oglauncher.core.domain.tiles.TileSize
 import app.oglauncher.home.art.AppArtLoader
+import app.oglauncher.home.focus.GuardService
 import app.oglauncher.home.live.LiveContent
 import app.oglauncher.home.live.LiveTiles
 import app.oglauncher.home.stats.StatsActivity
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
@@ -47,6 +54,9 @@ class LauncherViewModel @Inject constructor(
     private val appRepository: AppRepository,
     private val tileRepository: TileRepository,
     private val usageRepository: UsageRepository,
+    private val lockRepository: LockRepository,
+    private val limitRepository: LimitRepository,
+    @param:ApplicationContext private val context: Context,
     settingsRepository: SettingsRepository,
     private val systemApps: SystemApps,
     liveTiles: LiveTiles,
@@ -75,6 +85,18 @@ class LauncherViewModel @Inject constructor(
     /** Collected only while Start is on screen. */
     val live: StateFlow<LiveContent> = liveTiles.content.flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(2_000), LiveContent())
+
+    val lock: StateFlow<RunningLock?> = lockRepository.running.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Brings the guard back if the phone stopped it. */
+    fun guard() = viewModelScope.launch {
+        lockRepository.checkpoint()
+        if (lockRepository.running.first() != null || limitRepository.rules.first().isNotEmpty()) GuardService.ensure(context)
+    }
+
+    fun askToExit() = viewModelScope.launch { lockRepository.askToExit() }
+    fun stayLocked() = viewModelScope.launch { lockRepository.stay() }
+    fun endLock() = viewModelScope.launch { lockRepository.endEarly() }
 
     init {
         appRepository.start()

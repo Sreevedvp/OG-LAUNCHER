@@ -1,0 +1,8 @@
+# Two apps side by side. Both count.
+RESUMED|maps|Map|0
+RESUMED|chat|List|5000
+PAUSED|maps|Map|65000
+PAUSED|chat|List|125000
+=>
+maps|0|65000
+chat|5000|125000

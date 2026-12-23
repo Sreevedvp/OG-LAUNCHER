@@ -1,0 +1,10 @@
+# name | today | locks as date:minutes:done or early | completed | minutes | streak
+no locks yet|2026-12-23||0|0|0
+first one today|2026-12-23|2026-12-23:25:done|1|25|1
+three days in a row|2026-12-23|2026-12-21:25:done,2026-12-22:50:done,2026-12-23:25:done|3|100|3
+today still to come|2026-12-23|2026-12-21:25:done,2026-12-22:50:done|2|75|2
+a missed day ends it|2026-12-23|2026-12-20:25:done,2026-12-22:50:done|2|75|1
+nothing since the day before yesterday|2026-12-23|2026-12-21:25:done|1|25|0
+ending early does not count|2026-12-23|2026-12-22:25:done,2026-12-23:60:early|1|25|1
+several in one day count as one|2026-12-23|2026-12-23:25:done,2026-12-23:25:done|2|50|1
+over new year|2027-01-01|2026-12-31:30:done,2027-01-01:30:done|2|60|2
