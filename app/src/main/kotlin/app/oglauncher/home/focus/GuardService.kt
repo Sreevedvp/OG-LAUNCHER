@@ -18,13 +18,16 @@ import app.oglauncher.core.data.LimitNews
 import app.oglauncher.core.data.LimitRepository
 import app.oglauncher.core.data.LockRepository
 import app.oglauncher.core.data.RunningLock
+import app.oglauncher.core.data.SettingsRepository
 import app.oglauncher.core.data.SystemApps
 import app.oglauncher.core.data.UsageReader
+import app.oglauncher.core.design.Accent
 import app.oglauncher.core.domain.limits.LimitStage
 import app.oglauncher.core.domain.limits.LimitStatus
 import app.oglauncher.core.domain.lock.Guard
 import app.oglauncher.core.domain.lock.Verdict
 import app.oglauncher.core.domain.usage.ForegroundTracker
+import app.oglauncher.home.island.IslandWindow
 import dagger.hilt.android.AndroidEntryPoint
 import java.time.LocalDate
 import javax.inject.Inject
@@ -55,10 +58,12 @@ class GuardService : Service() {
     @Inject lateinit var reader: UsageReader
     @Inject lateinit var apps: AppRepository
     @Inject lateinit var systemApps: SystemApps
+    @Inject lateinit var settings: SettingsRepository
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val screenOn = MutableStateFlow(true)
     private val tracker = ForegroundTracker()
+    private val island by lazy { IslandWindow(this) }
     private var readUntil = 0L
 
     private var statuses: List<LimitStatus> = emptyList()
@@ -86,12 +91,18 @@ class GuardService : Service() {
         readUntil = System.currentTimeMillis() - LOOK_BACK_MS
         apps.start()
         scope.launch { watch() }
+        scope.launch(Dispatchers.Main) {
+            // Nothing is drawn while the screen is off.
+            combine(current, settings.settings, screenOn) { lock, options, on -> lock.takeIf { on && options.island } to Accent.named(options.accent) }
+                .collect { (lock, accent) -> island.show(lock, accent) }
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
 
     override fun onDestroy() {
         unregisterReceiver(screenReceiver)
+        island.destroy()
         scope.cancel()
     }
 

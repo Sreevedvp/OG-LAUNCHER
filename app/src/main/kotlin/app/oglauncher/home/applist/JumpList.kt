@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
@@ -27,6 +26,7 @@ import app.oglauncher.core.design.Og
 import app.oglauncher.core.design.tileSurface
 import app.oglauncher.core.design.tilt
 import app.oglauncher.core.domain.apps.AppIndex
+import app.oglauncher.home.hub.belowCamera
 
 private const val COLUMNS = 4
 
@@ -46,7 +46,7 @@ fun JumpList(visible: Boolean, available: Set<Char>, onPick: (Char) -> Unit, onD
             .graphicsLayer { alpha = open }
             .background(Og.colors.background.copy(alpha = 0.92f))
             .clickable(remember { MutableInteractionSource() }, null, onClick = onDismiss)
-            .systemBarsPadding(),
+            .belowCamera(),
     ) {
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(Og.wp(24), Og.wp(12)),

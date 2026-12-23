@@ -20,6 +20,7 @@ import app.oglauncher.core.domain.tiles.TileSize
 import app.oglauncher.home.art.AppArtLoader
 import app.oglauncher.home.focus.GuardService
 import app.oglauncher.home.live.LiveContent
+import app.oglauncher.home.live.LiveStore
 import app.oglauncher.home.live.LiveTiles
 import app.oglauncher.home.stats.StatsActivity
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -60,6 +61,7 @@ class LauncherViewModel @Inject constructor(
     settingsRepository: SettingsRepository,
     private val systemApps: SystemApps,
     liveTiles: LiveTiles,
+    val liveStore: LiveStore,
     val art: AppArtLoader,
 ) : ViewModel() {
 
@@ -87,6 +89,9 @@ class LauncherViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(2_000), LiveContent())
 
     val lock: StateFlow<RunningLock?> = lockRepository.running.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Shown on the locked Start besides the chosen apps. */
+    val essentials: Set<String> by lazy { setOfNotNull(systemApps.packageFor(SystemRole.PHONE), systemApps.packageFor(SystemRole.CLOCK)) }
 
     /** Brings the guard back if the phone stopped it. */
     fun guard() = viewModelScope.launch {

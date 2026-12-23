@@ -23,6 +23,7 @@ data class OgSettings(
     val liveTiles: Boolean = true,
     val hideMessageText: Boolean = false,
     val ownNavBar: Boolean = false,
+    val island: Boolean = true,
     val photos: Set<String> = emptySet(),
 )
 
@@ -37,6 +38,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
             liveTiles = it[LIVE_TILES] ?: true,
             hideMessageText = it[HIDE_TEXT] ?: false,
             ownNavBar = it[OWN_NAV_BAR] ?: false,
+            island = it[ISLAND] ?: true,
             photos = it[PHOTOS] ?: emptySet(),
         )
     }
@@ -49,6 +51,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
     suspend fun setDarkTiles(dark: Boolean) = put { it[DARK_TILES] = dark }
     suspend fun setHideMessageText(hide: Boolean) = put { it[HIDE_TEXT] = hide }
     suspend fun setOwnNavBar(own: Boolean) = put { it[OWN_NAV_BAR] = own }
+    suspend fun setIsland(on: Boolean) = put { it[ISLAND] = on }
     suspend fun setPhotos(uris: Set<String>) = put { it[PHOTOS] = uris }
 
     internal suspend fun startWasFilled(): Boolean = store.data.first()[START_FILLED] ?: false
@@ -68,6 +71,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         val LIVE_TILES = booleanPreferencesKey("live_tiles")
         val HIDE_TEXT = booleanPreferencesKey("hide_message_text")
         val OWN_NAV_BAR = booleanPreferencesKey("own_nav_bar")
+        val ISLAND = booleanPreferencesKey("island")
         val PHOTOS = stringSetPreferencesKey("photos")
         val START_FILLED = booleanPreferencesKey("start_filled")
         val HERO_PLACED = booleanPreferencesKey("hero_placed")

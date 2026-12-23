@@ -298,6 +298,9 @@ private fun Requirements(model: FocusViewModel, onReady: (Boolean) -> Unit) {
         if (!home) Need(R.string.need_home) { askHome.launch(roles.createRequestRoleIntent(RoleManager.ROLE_HOME)) }
         if (!usage) Need(R.string.need_usage) { context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
         if (!notices && Build.VERSION.SDK_INT >= 33) Need(R.string.need_notices) { askNotices.launch(Manifest.permission.POST_NOTIFICATIONS) }
+        if (!Settings.canDrawOverlays(context)) Need(R.string.need_island) {
+            context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.fromParts("package", context.packageName, null)))
+        }
         if (!battery) Need(R.string.need_battery) {
             runCatching { context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
                 .onFailure { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))) }

@@ -81,6 +81,7 @@ class SettingsViewModel @Inject constructor(private val repository: SettingsRepo
     fun setDarkTiles(on: Boolean) = viewModelScope.launch { repository.setDarkTiles(on) }
     fun setLiveTiles(on: Boolean) = viewModelScope.launch { repository.setLiveTiles(on) }
     fun setHideText(on: Boolean) = viewModelScope.launch { repository.setHideMessageText(on) }
+    fun setIsland(on: Boolean) = viewModelScope.launch { repository.setIsland(on) }
     fun setOwnNavBar(on: Boolean) = viewModelScope.launch { repository.setOwnNavBar(on) }
     fun setPhotos(uris: Set<String>) = viewModelScope.launch { repository.setPhotos(uris) }
 }
@@ -132,6 +133,8 @@ private fun SettingsScreen(
         Toggle(R.string.more_tiles, settings.moreTiles) { model.setMoreTiles(it) }
         Help(R.string.more_tiles_help)
         LiveSection(settings, model)
+        Toggle(R.string.island, settings.island) { model.setIsland(it) }
+        Help(R.string.island_help)
         Toggle(R.string.own_nav_bar, settings.ownNavBar) { model.setOwnNavBar(it) }
         Help(R.string.own_nav_bar_help)
         Spacer(Modifier.height(Og.wp(48)))

@@ -5,7 +5,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -20,8 +19,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -54,6 +53,7 @@ import app.oglauncher.core.domain.lock.EarlyExit
 import app.oglauncher.home.R
 import app.oglauncher.home.art.AppSymbol
 import app.oglauncher.home.art.rememberAppArt
+import app.oglauncher.home.hub.belowCamera
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -62,6 +62,7 @@ import kotlinx.coroutines.launch
 fun LockedStart(
     lock: RunningLock,
     apps: List<AppRow>,
+    scroll: ScrollState,
     onOpen: (AppRow) -> Unit,
     onAskExit: () -> Unit,
     onStay: () -> Unit,
@@ -69,8 +70,8 @@ fun LockedStart(
 ) {
     val context = LocalContext.current
     BackHandler { }
-    Column(Modifier.fillMaxSize().background(Og.colors.background).systemBarsPadding().padding(horizontal = Og.wp(24))) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+    Column(Modifier.fillMaxSize().belowCamera().navigationBarsPadding().padding(horizontal = Og.wp(24))) {
+        Column(Modifier.weight(1f).verticalScroll(scroll)) {
             BasicText(stringResource(R.string.locked_title), Modifier.padding(top = Og.wp(40)), style = Og.text(23f, color = Og.colors.subtle))
             Countdown(lock, 96f)
             if (lock.attempts > 0) {

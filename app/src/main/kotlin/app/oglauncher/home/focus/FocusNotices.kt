@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -45,6 +46,9 @@ object FocusNotices {
                     setChronometerCountDown(true)
                     setWhen(lock.timer.saved.wall + lock.timer.remaining)
                     setShowWhen(true)
+                    // Android 16 and later turn this into a chip in the status bar. Ours takes its place when shown.
+                    setRequestPromotedOngoing(!Settings.canDrawOverlays(context))
+                    setContentText(context.getString(R.string.lock_running_text))
                 }
             }.build()
     }

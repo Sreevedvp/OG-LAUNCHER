@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,8 +26,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
@@ -82,6 +79,7 @@ import app.oglauncher.home.StartTile
 import app.oglauncher.home.art.AppArt
 import app.oglauncher.home.art.AppSymbol
 import app.oglauncher.home.art.rememberAppArt
+import app.oglauncher.home.hub.belowCamera
 import app.oglauncher.home.live.LiveContent
 import app.oglauncher.home.live.TallyHero
 import app.oglauncher.home.live.TileBack
@@ -149,7 +147,7 @@ fun StartScreen(
             .verticalScroll(scroll),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
+        Spacer(Modifier.belowCamera())
         Spacer(Modifier.height(Og.wp(12)))
         Box(
             Modifier

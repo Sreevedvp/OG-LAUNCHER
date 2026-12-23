@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -70,6 +69,7 @@ import app.oglauncher.home.LauncherState
 import app.oglauncher.home.R
 import app.oglauncher.home.art.AppSymbol
 import app.oglauncher.home.art.rememberAppArt
+import app.oglauncher.home.hub.belowCamera
 import app.oglauncher.home.start.CircleButton
 import kotlinx.coroutines.launch
 
@@ -134,7 +134,7 @@ fun AppListScreen(
 
     Box(modifier.fillMaxSize().background(Og.colors.background)) {
         val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
+        Column(Modifier.fillMaxSize().belowCamera().imePadding()) {
             if (query != null) {
                 SearchBox({ onQuery(it) }, onGo = { found?.firstOrNull()?.let { onOpen(it.app) } }, Modifier)
             } else {

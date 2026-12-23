@@ -1,6 +1,7 @@
 package app.oglauncher.home.live
 
 import android.app.Notification
+import android.app.PendingIntent
 import android.content.ComponentName
 import android.graphics.Bitmap
 import android.media.MediaMetadata
@@ -13,6 +14,7 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import app.oglauncher.home.BuildConfig
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -20,6 +22,16 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 data class AppNews(val count: Int, val title: String, val text: String)
+/** One notification, as shown in the hub. */
+data class Notice(
+    val key: String,
+    val packageName: String,
+    val title: String,
+    val text: String,
+    val time: Long,
+    val canClear: Boolean,
+    val open: PendingIntent?,
+)
 data class NowPlaying(val packageName: String, val title: String, val artist: String, val cover: ImageBitmap?)
 
 /** Notification text lives only here, in memory. It is never written to disk. */
@@ -27,10 +39,30 @@ data class NowPlaying(val packageName: String, val title: String, val artist: St
 class LiveStore @Inject constructor() {
     private val _news = MutableStateFlow<Map<String, AppNews>>(emptyMap())
     private val _playing = MutableStateFlow<NowPlaying?>(null)
+    private val _notices = MutableStateFlow<List<Notice>>(emptyList())
+    private val _connected = MutableStateFlow(false)
     val news: StateFlow<Map<String, AppNews>> = _news
     val playing: StateFlow<NowPlaying?> = _playing
+    val notices: StateFlow<List<Notice>> = _notices
+
+    /** False until notification access is allowed. */
+    val connected: StateFlow<Boolean> = _connected
+
+    /** Set by the listener while it is connected. */
+    internal var dismisser: ((String) -> Unit)? = null
+
+    fun dismiss(notice: Notice) {
+        dismisser?.invoke(notice.key)
+    }
+
+    fun dismissAll() = _notices.value.filter { it.canClear }.forEach(::dismiss)
 
     internal fun show(all: Array<StatusBarNotification>?) {
+        _connected.value = true
+        _notices.value = all.orEmpty().filter { it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
+            // Standing notes from Android itself, and our own, are not news.
+            .filter { it.isClearable || (it.packageName != "android" && it.packageName != BuildConfig.APPLICATION_ID) }
+            .map(::notice).filter { it.title.isNotBlank() || it.text.isNotBlank() }.sortedByDescending { it.time }
         _news.value = all.orEmpty().filter(::isNews).groupBy { it.packageName }.mapValues { (_, list) ->
             val newest = list.maxBy { it.postTime }.notification
             AppNews(
@@ -42,12 +74,25 @@ class LiveStore @Inject constructor() {
         }
     }
 
+    private fun notice(item: StatusBarNotification) = Notice(
+        key = item.key,
+        packageName = item.packageName,
+        title = item.notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty(),
+        text = item.notification.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty(),
+        time = item.postTime,
+        canClear = item.isClearable,
+        open = item.notification.contentIntent,
+    )
+
     internal fun play(value: NowPlaying?) {
         _playing.value = value
     }
 
     internal fun clear() {
         _news.value = emptyMap()
+        _notices.value = emptyList()
+        _connected.value = false
+        dismisser = null
         _playing.value = null
     }
 
@@ -72,6 +117,7 @@ class OgNotificationListener : NotificationListenerService() {
     }
 
     override fun onListenerConnected() {
+        store.dismisser = { key -> runCatching { cancelNotification(key) } }
         refresh()
         try {
             sessions.addOnActiveSessionsChangedListener(sessionListener, me, Handler(Looper.getMainLooper()))
