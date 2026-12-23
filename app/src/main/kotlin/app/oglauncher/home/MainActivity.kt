@@ -11,6 +11,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
@@ -26,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -41,13 +43,16 @@ import app.oglauncher.core.data.RunningLock
 import app.oglauncher.core.data.db.AppRow
 import app.oglauncher.core.design.Accent
 import app.oglauncher.core.design.OgTheme
+import app.oglauncher.core.design.TileStyle
 import app.oglauncher.core.design.Turnstile
 import app.oglauncher.home.applist.AppListScreen
 import app.oglauncher.home.art.LocalAppArt
 import app.oglauncher.home.focus.FocusActivity
+import app.oglauncher.home.focus.LockSheet
 import app.oglauncher.home.focus.LockedStart
 import app.oglauncher.home.hub.HubButtons
 import app.oglauncher.home.hub.HubHost
+import app.oglauncher.home.start.Dock
 import app.oglauncher.home.start.StartScreen
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.delay
@@ -65,15 +70,24 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             val state by viewModel.state.collectAsStateWithLifecycle()
+            val lock by viewModel.lock.collectAsStateWithLifecycle()
+            // The locked screen is always black.
+            val light = state.settings.lightTheme && lock == null
             WindowCompat.getInsetsController(window, window.decorView).apply {
-                isAppearanceLightStatusBars = state.settings.lightTheme
-                isAppearanceLightNavigationBars = state.settings.lightTheme
+                isAppearanceLightStatusBars = light
+                isAppearanceLightNavigationBars = light
             }
             CompositionLocalProvider(LocalAppArt provides viewModel.art) {
-                OgTheme(Accent.named(state.settings.accent), state.settings.lightTheme, state.settings.softTiles, state.settings.darkTiles) {
-                    val lock by viewModel.lock.collectAsStateWithLifecycle()
+                OgTheme(Accent.named(state.settings.accent), state.settings.lightTheme, state.settings.softTiles, TileStyle.named(state.settings.tileStyle)) {
                     val running = lock
-                    if (running == null) Launcher(state, viewModel, homePresses) else Locked(state, running, viewModel, homePresses)
+                    if (running == null) {
+                        Launcher(state, viewModel, homePresses)
+                    } else {
+                        // Black whatever the theme: a dark pixel costs an OLED screen almost nothing.
+                        OgTheme(Accent.named(state.settings.accent), light = false, soft = state.settings.softTiles, TileStyle.DARK) {
+                            Locked(state, running, viewModel, homePresses)
+                        }
+                    }
                 }
             }
         }
@@ -95,6 +109,7 @@ private fun Locked(state: LauncherState, lock: RunningLock, viewModel: LauncherV
     val view = LocalView.current
     val actions = remember(context, view) { AppActions(context, view) }
     var hub by remember { mutableStateOf(false) }
+    var lockSheet by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
     LifecycleResumeEffect(Unit) {
         viewModel.guard()
@@ -130,6 +145,7 @@ private fun Launcher(state: LauncherState, viewModel: LauncherViewModel, homePre
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf<String?>(null) }
     var hub by remember { mutableStateOf(false) }
+    var lockSheet by remember { mutableStateOf(false) }
     val live by viewModel.live.collectAsStateWithLifecycle()
     val resumed = LocalLifecycleOwner.current.lifecycle.currentStateAsState().value.isAtLeast(Lifecycle.State.RESUMED)
 
@@ -163,7 +179,12 @@ private fun Launcher(state: LauncherState, viewModel: LauncherViewModel, homePre
     }
     LaunchedEffect(homePresses) {
         homePresses.collect {
-            if (hub) hub = false else goToStart()
+            if (hub || lockSheet) {
+                hub = false
+                lockSheet = false
+            } else {
+                goToStart()
+            }
         }
     }
     // Start is the bottom of the stack: Back must never leave it.
@@ -192,7 +213,7 @@ private fun Launcher(state: LauncherState, viewModel: LauncherViewModel, homePre
                 }
             },
         ),
-        canPullDown = { pager.currentPage == START && startScroll.value == 0 && editing == null && !opening },
+        canPullDown = { pager.currentPage == START && startScroll.value == 0 && editing == null && !opening && !lockSheet },
     ) {
         HorizontalPager(
             pager,
@@ -201,7 +222,8 @@ private fun Launcher(state: LauncherState, viewModel: LauncherViewModel, homePre
             beyondViewportPageCount = 1,
         ) { page ->
             when (page) {
-                START -> StartScreen(
+                START -> Box(Modifier.fillMaxSize()) {
+                    StartScreen(
                     state, live,
                     active = resumed && pager.currentPage == START && !turnstile.isAway && !hub,
                     awake = awake,
@@ -210,8 +232,12 @@ private fun Launcher(state: LauncherState, viewModel: LauncherViewModel, homePre
                     onUnpin = { viewModel.unpin(it) },
                     onResize = { viewModel.resize(it) },
                     onReorder = { viewModel.reorder(it) },
-                    onShowApps = { scope.launch { pager.animateScrollToPage(APPS) } },
-                )
+
+                    )
+                    if (editing == null && !turnstile.isAway) {
+                        Dock({ lockSheet = true }, { hub = true }, { scope.launch { pager.animateScrollToPage(APPS) } }, Modifier.align(Alignment.BottomCenter))
+                    }
+                }
                 APPS -> AppListScreen(
                     state, list, turnstile,
                     isShown = pager.currentPage == APPS,
@@ -231,5 +257,6 @@ private fun Launcher(state: LauncherState, viewModel: LauncherViewModel, homePre
                 )
             }
         }
+        LockSheet(lockSheet) { lockSheet = false }
     }
 }

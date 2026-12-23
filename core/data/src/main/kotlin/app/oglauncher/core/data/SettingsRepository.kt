@@ -18,8 +18,8 @@ data class OgSettings(
     val moreTiles: Boolean = true,
     /** Our own look. Off gives plain square tiles. */
     val softTiles: Boolean = true,
-    /** Dark tiles with coloured symbols. They light far fewer pixels than filled ones. */
-    val darkTiles: Boolean = true,
+    /** Name of a block style; null means the default. */
+    val tileStyle: String? = null,
     val liveTiles: Boolean = true,
     val hideMessageText: Boolean = false,
     val ownNavBar: Boolean = false,
@@ -34,7 +34,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
             lightTheme = it[LIGHT] ?: false,
             moreTiles = it[MORE_TILES] ?: true,
             softTiles = it[SOFT_TILES] ?: true,
-            darkTiles = it[DARK_TILES] ?: true,
+            tileStyle = it[TILE_STYLE],
             liveTiles = it[LIVE_TILES] ?: true,
             hideMessageText = it[HIDE_TEXT] ?: false,
             ownNavBar = it[OWN_NAV_BAR] ?: false,
@@ -48,7 +48,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
     suspend fun setMoreTiles(more: Boolean) = put { it[MORE_TILES] = more }
     suspend fun setSoftTiles(soft: Boolean) = put { it[SOFT_TILES] = soft }
     suspend fun setLiveTiles(live: Boolean) = put { it[LIVE_TILES] = live }
-    suspend fun setDarkTiles(dark: Boolean) = put { it[DARK_TILES] = dark }
+    suspend fun setTileStyle(style: String) = put { it[TILE_STYLE] = style }
     suspend fun setHideMessageText(hide: Boolean) = put { it[HIDE_TEXT] = hide }
     suspend fun setOwnNavBar(own: Boolean) = put { it[OWN_NAV_BAR] = own }
     suspend fun setIsland(on: Boolean) = put { it[ISLAND] = on }
@@ -75,6 +75,6 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         val PHOTOS = stringSetPreferencesKey("photos")
         val START_FILLED = booleanPreferencesKey("start_filled")
         val HERO_PLACED = booleanPreferencesKey("hero_placed")
-        val DARK_TILES = booleanPreferencesKey("dark_tiles")
+        val TILE_STYLE = stringPreferencesKey("tile_style")
     }
 }

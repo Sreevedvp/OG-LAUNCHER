@@ -38,6 +38,7 @@ import app.oglauncher.core.data.db.AppRow
 import app.oglauncher.core.design.Accent
 import app.oglauncher.core.design.Og
 import app.oglauncher.core.design.OgTheme
+import app.oglauncher.core.design.TileStyle
 import app.oglauncher.core.design.tileSurface
 import app.oglauncher.core.domain.limits.LimitEngine
 import app.oglauncher.home.MainActivity
@@ -100,7 +101,7 @@ class BlockActivity : ComponentActivity() {
                 isAppearanceLightNavigationBars = state.settings.lightTheme
             }
             CompositionLocalProvider(LocalAppArt provides viewModel.art) {
-                OgTheme(Accent.named(state.settings.accent), state.settings.lightTheme, state.settings.softTiles, state.settings.darkTiles) {
+                OgTheme(Accent.named(state.settings.accent), state.settings.lightTheme, state.settings.softTiles, TileStyle.named(state.settings.tileStyle)) {
                     BlockScreen(state, ::goToStart) { viewModel.snooze(::returnToApp) }
                 }
             }

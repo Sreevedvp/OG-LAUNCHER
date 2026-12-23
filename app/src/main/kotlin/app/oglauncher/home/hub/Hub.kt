@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -134,41 +135,7 @@ fun BoxScope.Hub(
     onDismissAll: () -> Unit,
     buttons: HubButtons?,
 ) {
-    val rise = remember { Animatable(0f) }
-    LaunchedEffect(open) {
-        rise.animateTo(if (open) 1f else 0f, tween(if (open) MotionSpec.TURN_IN_MS else MotionSpec.TURN_OUT_MS, easing = if (open) MotionSpec.EaseOut else MotionSpec.EaseIn))
-    }
-    if (!open && rise.value == 0f) return
-    BackHandler(enabled = open, onBack = onClose)
-
-    val scope = rememberCoroutineScope()
-    var height by remember { mutableIntStateOf(0) }
-    val sheet = RoundedCornerShape(topStart = Og.wp(22), topEnd = Og.wp(22))
-    Box(
-        Modifier.fillMaxSize().graphicsLayer { alpha = rise.value }.background(Color.Black.copy(alpha = 0.6f))
-            .clickable(remember { MutableInteractionSource() }, null, onClick = onClose),
-    )
-    Column(
-        Modifier
-            .align(Alignment.BottomCenter)
-            .fillMaxWidth()
-            .heightIn(max = LocalConfiguration.current.screenHeightDp.dp * 0.86f)
-            .onSizeChanged { height = it.height }
-            // Before the first measurement it waits just out of sight.
-            .graphicsLayer { translationY = (1f - rise.value) * (if (height > 0) height.toFloat() else 10_000f) }
-            .clip(sheet)
-            .background(if (Og.colors.light) Color(0xFFFAFAFB) else Color(0xFF0B0B0D))
-            .clickable(remember { MutableInteractionSource() }, null) { }
-            .pointerInput(Unit) {
-                detectVerticalDragGestures(
-                    onDragEnd = { if (rise.value < 0.8f) onClose() else scope.launch { rise.animateTo(1f, tween(MotionSpec.MOVE_MS)) } },
-                ) { change, amount ->
-                    change.consume()
-                    scope.launch { rise.snapTo((rise.value - amount / height.coerceAtLeast(1)).coerceIn(0f, 1f)) }
-                }
-            },
-    ) {
-        Box(Modifier.padding(top = Og.wp(10)).align(Alignment.CenterHorizontally).size(Og.wp(44), Og.wp(5)).background(Og.colors.subtle.copy(alpha = 0.35f), CircleShape))
+    Sheet(open, onClose) {
         Status(open)
         Switches(onClose)
         Notices(notices, connected, appFor, onDismiss, onDismissAll, onClose, Modifier.weight(1f, fill = false))
@@ -379,4 +346,46 @@ private fun HubButton(icon: Int, label: Int, tint: Color, onClick: () -> Unit) {
         Modifier.size(56.dp).tilt().clickable(remember { MutableInteractionSource() }, null, role = Role.Button, onClick = onClick).semantics { contentDescription = description },
         Alignment.Center,
     ) { Image(painterResource(icon), null, Modifier.size(24.dp), colorFilter = ColorFilter.tint(tint)) }
+}
+
+/** A panel that rises from below. It exists only while it is open. */
+@Composable
+fun BoxScope.Sheet(open: Boolean, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val rise = remember { Animatable(0f) }
+    LaunchedEffect(open) {
+        rise.animateTo(if (open) 1f else 0f, tween(if (open) MotionSpec.TURN_IN_MS else MotionSpec.TURN_OUT_MS, easing = if (open) MotionSpec.EaseOut else MotionSpec.EaseIn))
+    }
+    if (!open && rise.value == 0f) return
+    BackHandler(enabled = open, onBack = onClose)
+
+    val scope = rememberCoroutineScope()
+    var height by remember { mutableIntStateOf(0) }
+    val shape = RoundedCornerShape(topStart = Og.wp(22), topEnd = Og.wp(22))
+    Box(
+        Modifier.fillMaxSize().graphicsLayer { alpha = rise.value }.background(Color.Black.copy(alpha = 0.6f))
+            .clickable(remember { MutableInteractionSource() }, null, onClick = onClose),
+    )
+    Column(
+        Modifier
+            .align(Alignment.BottomCenter)
+            .fillMaxWidth()
+            .heightIn(max = LocalConfiguration.current.screenHeightDp.dp * 0.86f)
+            .onSizeChanged { height = it.height }
+            // Before the first measurement it waits just out of sight.
+            .graphicsLayer { translationY = (1f - rise.value) * (if (height > 0) height.toFloat() else 10_000f) }
+            .clip(shape)
+            .background(if (Og.colors.light) Color(0xFFFAFAFB) else Color(0xFF0B0B0D))
+            .clickable(remember { MutableInteractionSource() }, null) { }
+            .pointerInput(Unit) {
+                detectVerticalDragGestures(
+                    onDragEnd = { if (rise.value < 0.8f) onClose() else scope.launch { rise.animateTo(1f, tween(MotionSpec.MOVE_MS)) } },
+                ) { change, amount ->
+                    change.consume()
+                    scope.launch { rise.snapTo((rise.value - amount / height.coerceAtLeast(1)).coerceIn(0f, 1f)) }
+                }
+            },
+    ) {
+        Box(Modifier.padding(top = Og.wp(10)).align(Alignment.CenterHorizontally).size(Og.wp(44), Og.wp(5)).background(Og.colors.subtle.copy(alpha = 0.35f), CircleShape))
+        content()
+    }
 }

@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import app.oglauncher.core.data.SystemApps
 import app.oglauncher.core.data.SystemRole
 import app.oglauncher.core.data.db.AppRow
+import app.oglauncher.core.design.BlockColors
 import app.oglauncher.core.design.R
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -33,21 +34,24 @@ import kotlinx.coroutines.withContext
 sealed interface AppArt {
     val color: Color?
 
+    /** The solid colour behind it on Start. */
+    val block: Color
+
     /** One of our own white symbols, for everyday apps. */
-    data class Symbol(@param:DrawableRes val id: Int) : AppArt {
+    data class Symbol(@param:DrawableRes val id: Int, override val block: Color) : AppArt {
         override val color: Color? = null
     }
 
     /** The app's own single-colour icon, drawn white. */
-    data class Glyph(val image: ImageBitmap, override val color: Color?) : AppArt
+    data class Glyph(val image: ImageBitmap, override val color: Color?, override val block: Color) : AppArt
 
     /** Full-bleed colour artwork, as third-party tiles had. */
-    data class Picture(val image: ImageBitmap) : AppArt {
+    data class Picture(val image: ImageBitmap, override val block: Color) : AppArt {
         override val color: Color? = null
     }
 
     /** An old-style icon that does not fill its square. */
-    data class Icon(val image: ImageBitmap) : AppArt {
+    data class Icon(val image: ImageBitmap, override val block: Color) : AppArt {
         override val color: Color? = null
     }
 }
@@ -79,25 +83,27 @@ class AppArtLoader @Inject constructor(
 
     private fun create(app: AppRow): AppArt? {
         val known = roles ?: systemApps.roles().also { roles = it }
-        known[app.packageName]?.let { return AppArt.Symbol(symbolFor(it)) }
+        known[app.packageName]?.let { return AppArt.Symbol(symbolFor(it), blockFor(it)) }
+        val block = BlockColors.forName(app.key)
 
         val component = ComponentName(app.packageName, app.activityName)
         val icon = launcherApps.getActivityList(app.packageName, Process.myUserHandle())
             .firstOrNull { it.componentName == component }
             ?.getIcon(0) ?: return null
-        if (icon !is AdaptiveIconDrawable) return AppArt.Icon(draw(icon, ICON_PX, 1f).asImageBitmap())
+        if (icon !is AdaptiveIconDrawable) return AppArt.Icon(draw(icon, ICON_PX, 1f).asImageBitmap(), block)
 
         val mono = if (Build.VERSION.SDK_INT >= 33) icon.monochrome else null
         if (mono != null) {
             trim(draw(mono, GLYPH_PX, 1f))?.let {
-                return AppArt.Glyph(it.asImageBitmap(), icon.background?.let(::brandColor))
+                val brand = icon.background?.let(::brandColor)
+                return AppArt.Glyph(it.asImageBitmap(), brand, brand ?: block)
             }
         }
         val picture = Bitmap.createBitmap(ICON_PX, ICON_PX, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(picture)
         // Adaptive icons carry artwork beyond their visible 72 of 108 units.
         listOfNotNull(icon.background, icon.foreground).forEach { drawInto(canvas, it, ICON_PX, 108f / 72f) }
-        return AppArt.Picture(picture.asImageBitmap())
+        return AppArt.Picture(picture.asImageBitmap(), block)
     }
 
     @DrawableRes
@@ -117,6 +123,24 @@ class AppArtLoader @Inject constructor(
         SystemRole.STORE -> R.drawable.ic_og_store
         SystemRole.MAPS -> R.drawable.ic_og_map
         SystemRole.MUSIC -> R.drawable.ic_og_music
+    }
+
+    private fun blockFor(role: SystemRole): Color = when (role) {
+        SystemRole.PHONE -> BlockColors.Green
+        SystemRole.MESSAGES -> BlockColors.Blue
+        SystemRole.PEOPLE -> BlockColors.Orange
+        SystemRole.CALENDAR -> BlockColors.Red
+        SystemRole.PHOTOS -> BlockColors.Violet
+        SystemRole.CAMERA -> BlockColors.Slate
+        SystemRole.MAIL -> BlockColors.Sky
+        SystemRole.SETTINGS -> BlockColors.Slate
+        SystemRole.CLOCK -> BlockColors.Indigo
+        SystemRole.CALCULATOR -> BlockColors.Amber
+        SystemRole.FILES -> BlockColors.Amber
+        SystemRole.BROWSER -> BlockColors.Teal
+        SystemRole.STORE -> BlockColors.Emerald
+        SystemRole.MAPS -> BlockColors.Green
+        SystemRole.MUSIC -> BlockColors.Pink
     }
 
     private fun draw(drawable: Drawable, px: Int, scale: Float): Bitmap =

@@ -79,6 +79,7 @@ import app.oglauncher.core.data.db.AppRow
 import app.oglauncher.core.design.Accent
 import app.oglauncher.core.design.Og
 import app.oglauncher.core.design.OgTheme
+import app.oglauncher.core.design.TileStyle
 import app.oglauncher.core.design.R as DesignR
 import app.oglauncher.core.design.tileSurface
 import app.oglauncher.core.design.tilt
@@ -168,7 +169,7 @@ class FocusActivity : ComponentActivity() {
                 isAppearanceLightNavigationBars = state.settings.lightTheme
             }
             CompositionLocalProvider(LocalAppArt provides viewModel.art) {
-                OgTheme(Accent.named(state.settings.accent), state.settings.lightTheme, state.settings.softTiles, state.settings.darkTiles) {
+                OgTheme(Accent.named(state.settings.accent), state.settings.lightTheme, state.settings.softTiles, TileStyle.named(state.settings.tileStyle)) {
                     FocusScreen(state, viewModel, limitFor)
                 }
             }
@@ -239,7 +240,7 @@ private fun LockPage(state: FocusState, model: FocusViewModel) {
         item {
             if (state.summary.completed > 0) Summary(state.summary)
             BasicText(clock(minutes * 60_000L).takeIf { minutes > 5 } ?: "5m", style = Og.text(88f, FontWeight.Light, Og.colors.symbol(null)))
-            Choices(listOf(5, 15, 25, 45, 60, 90, 120, 240), minutes, { if (it < 60) "${it}m" else if (it % 60 == 0) "${it / 60}h" else "${it / 60}½h" }) { minutes = it }
+            Choices(listOf(5, 15, 25, 45, 60, 90, 120, 240), minutes, ::lengthName) { minutes = it }
             Requirements(model) { ready = it }
             WideButton(
                 stringResource(R.string.start_lock),
@@ -274,7 +275,7 @@ private fun Summary(summary: LockSummary) {
 
 /** Lists only what is still missing, each with the way to fix it. */
 @Composable
-private fun Requirements(model: FocusViewModel, onReady: (Boolean) -> Unit) {
+fun Requirements(model: FocusViewModel, onReady: (Boolean) -> Unit) {
     val context = LocalContext.current
     val roles = remember { context.getSystemService(RoleManager::class.java) }
     val power = remember { context.getSystemService(PowerManager::class.java) }
@@ -337,7 +338,7 @@ private fun CheckLine(app: AppRow, on: Boolean, onChange: (Boolean) -> Unit) {
 
 /** A few large buttons, one of them chosen. */
 @Composable
-private fun <T> Choices(options: List<T>, chosen: T, label: (T) -> String, onPick: (T) -> Unit) {
+fun <T> Choices(options: List<T>, chosen: T, label: (T) -> String, onPick: (T) -> Unit) {
     Column(Modifier.padding(top = Og.wp(8)), Arrangement.spacedBy(Og.wp(10))) {
         options.chunked(4).forEach { row ->
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(Og.wp(10))) {

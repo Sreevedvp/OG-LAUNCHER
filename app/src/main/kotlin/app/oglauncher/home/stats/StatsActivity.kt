@@ -57,6 +57,7 @@ import app.oglauncher.core.data.db.AppRow
 import app.oglauncher.core.design.Accent
 import app.oglauncher.core.design.Og
 import app.oglauncher.core.design.OgTheme
+import app.oglauncher.core.design.TileStyle
 import app.oglauncher.core.design.tileSurface
 import app.oglauncher.core.design.tilt
 import app.oglauncher.core.domain.usage.AppUsage
@@ -131,7 +132,7 @@ class StatsActivity : ComponentActivity() {
                 isAppearanceLightNavigationBars = state.settings.lightTheme
             }
             CompositionLocalProvider(LocalAppArt provides viewModel.art) {
-                OgTheme(Accent.named(state.settings.accent), state.settings.lightTheme, state.settings.softTiles, state.settings.darkTiles) { StatsScreen(state) }
+                OgTheme(Accent.named(state.settings.accent), state.settings.lightTheme, state.settings.softTiles, TileStyle.named(state.settings.tileStyle)) { StatsScreen(state) }
             }
         }
     }

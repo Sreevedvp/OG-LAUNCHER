@@ -40,28 +40,50 @@ enum class Accent(val color: Color) {
     }
 }
 
+enum class TileStyle {
+    /** Each block its own solid colour. */
+    COLOUR,
+
+    /** Nearly black, with coloured symbols. Uses the least battery. */
+    DARK,
+
+    /** All blocks in the accent colour. */
+    ACCENT;
+
+    companion object {
+        fun named(name: String?): TileStyle = entries.firstOrNull { it.name == name } ?: COLOUR
+    }
+}
+
 @Immutable
-data class OgColors(val accent: Color, val light: Boolean, val soft: Boolean = true, val dark: Boolean = true) {
+data class OgColors(val accent: Color, val light: Boolean, val soft: Boolean = true, val style: TileStyle = TileStyle.COLOUR, val inBlock: Boolean = false) {
     val background = if (light) Color.White else Color.Black
     val foreground = if (light) Color.Black else Color.White
     val subtle = foreground.copy(alpha = 0.6f)
 
-    /** The one colour of all blocks. */
-    val tile = if (!dark) accent else if (light) Color(0xFFEDEDF0) else Color(0xFF17171B)
+    /** Quiet surface for lists and panels, in every style. */
+    val tile = if (light) Color(0xFFEDEDF0) else Color(0xFF17171B)
+
+    /** The solid colour of a block on Start whose own colour is [own]. */
+    fun block(own: Color?): Color = when (style) {
+        TileStyle.COLOUR -> own ?: accent
+        TileStyle.ACCENT -> accent
+        TileStyle.DARK -> tile
+    }
 
     /** Text on a tile, and on its quieter lines. */
-    val onTile = if (dark) foreground.copy(alpha = 0.92f) else Color.White
-    val onTileSubtle = if (dark) foreground.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.85f)
+    val onTile = if (inBlock) Color.White else foreground.copy(alpha = 0.92f)
+    val onTileSubtle = if (inBlock) Color.White.copy(alpha = 0.8f) else foreground.copy(alpha = 0.55f)
 
     /** The colour of a symbol whose app has [own] as its colour. */
     fun symbol(own: Color?): Color {
-        if (!dark) return Color.White
+        if (inBlock) return Color.White
         val color = own ?: accent
         // Near-black brands would vanish on a dark tile.
         if (color.luminance() < 0.03f) return if (light) color else onTile
         return if (light) lerp(color, Color.Black, 0.1f) else lerp(color, Color.White, 0.12f)
     }
-    val disabledTile = if (light) Color(0xFFE4E4E6) else if (dark) Color(0xFF0A0A0C) else Color(0xFF1F1F1F)
+    val disabledTile = if (light) Color(0xFFE4E4E6) else Color(0xFF0A0A0C)
     val disabledText = if (light) Color(0xFFA5A5A5) else Color(0xFF4A4A4E)
 }
 
@@ -100,12 +122,12 @@ object Og {
 }
 
 @Composable
-fun OgTheme(accent: Accent, light: Boolean, soft: Boolean, dark: Boolean, content: @Composable () -> Unit) {
+fun OgTheme(accent: Accent, light: Boolean, soft: Boolean, style: TileStyle, content: @Composable () -> Unit) {
     BoxWithConstraints {
         // Beyond a large phone, tiles stop growing.
         val unit = min(maxWidth, 600.dp) / 480
         CompositionLocalProvider(
-            LocalColors provides OgColors(accent.color, light, soft, dark),
+            LocalColors provides OgColors(accent.color, light, soft, style),
             LocalUnit provides unit,
             // Android's glow and stretch have no place here.
             LocalOverscrollFactory provides null,
@@ -114,6 +136,37 @@ fun OgTheme(accent: Accent, light: Boolean, soft: Boolean, dark: Boolean, conten
     }
 }
 
-/** Every block is the same flat colour. */
+/** A quiet surface for lists and panels. */
 @Composable
 fun Modifier.tileSurface(): Modifier = clip(Og.shape).background(Og.colors.tile)
+
+/** A solid block of colour, as on Start. Put its content inside [OnBlock]. */
+@Composable
+fun Modifier.block(own: Color?): Modifier = clip(Og.shape).background(Og.colors.block(own))
+
+/** Makes text and symbols white where the block behind them is coloured. */
+@Composable
+fun OnBlock(content: @Composable () -> Unit) {
+    val colors = LocalColors.current
+    CompositionLocalProvider(LocalColors provides colors.copy(inBlock = colors.style != TileStyle.DARK), content = content)
+}
+
+/** Solid colours that sit well side by side and carry white symbols. */
+object BlockColors {
+    val Green = Color(0xFF1E8E3E)
+    val Blue = Color(0xFF2563EB)
+    val Orange = Color(0xFFE8590C)
+    val Red = Color(0xFFD6293E)
+    val Teal = Color(0xFF0B8F8A)
+    val Violet = Color(0xFF7C3AED)
+    val Pink = Color(0xFFD6337C)
+    val Amber = Color(0xFFC77700)
+    val Slate = Color(0xFF475569)
+    val Indigo = Color(0xFF4F46E5)
+    val Emerald = Color(0xFF0E9F6E)
+    val Sky = Color(0xFF0E86C7)
+    private val all = listOf(Green, Blue, Orange, Red, Teal, Violet, Pink, Amber, Indigo, Emerald, Sky)
+
+    /** Always the same colour for the same app. */
+    fun forName(name: String): Color = all[Math.floorMod(name.hashCode(), all.size)]
+}

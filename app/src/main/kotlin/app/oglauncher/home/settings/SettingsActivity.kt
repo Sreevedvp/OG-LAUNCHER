@@ -61,6 +61,7 @@ import app.oglauncher.core.data.SettingsRepository
 import app.oglauncher.core.design.Accent
 import app.oglauncher.core.design.Og
 import app.oglauncher.core.design.OgTheme
+import app.oglauncher.core.design.TileStyle
 import app.oglauncher.core.design.tilt
 import app.oglauncher.home.R
 import app.oglauncher.home.live.OgNotificationListener
@@ -78,7 +79,7 @@ class SettingsViewModel @Inject constructor(private val repository: SettingsRepo
     fun setLight(light: Boolean) = viewModelScope.launch { repository.setLightTheme(light) }
     fun setMoreTiles(more: Boolean) = viewModelScope.launch { repository.setMoreTiles(more) }
     fun setSoftTiles(on: Boolean) = viewModelScope.launch { repository.setSoftTiles(on) }
-    fun setDarkTiles(on: Boolean) = viewModelScope.launch { repository.setDarkTiles(on) }
+    fun setTileStyle(style: TileStyle) = viewModelScope.launch { repository.setTileStyle(style.name) }
     fun setLiveTiles(on: Boolean) = viewModelScope.launch { repository.setLiveTiles(on) }
     fun setHideText(on: Boolean) = viewModelScope.launch { repository.setHideMessageText(on) }
     fun setIsland(on: Boolean) = viewModelScope.launch { repository.setIsland(on) }
@@ -99,7 +100,7 @@ class SettingsActivity : ComponentActivity() {
                 isAppearanceLightStatusBars = settings.lightTheme
                 isAppearanceLightNavigationBars = settings.lightTheme
             }
-            OgTheme(Accent.named(settings.accent), settings.lightTheme, settings.softTiles, settings.darkTiles) {
+            OgTheme(Accent.named(settings.accent), settings.lightTheme, settings.softTiles, TileStyle.named(settings.tileStyle)) {
                 SettingsScreen(settings, viewModel)
             }
         }
@@ -127,7 +128,9 @@ private fun SettingsScreen(
         Heading(R.string.accent_colour)
         AccentPicker(Accent.named(settings.accent)) { model.setAccent(it) }
         Toggle(R.string.light_background, settings.lightTheme) { model.setLight(it) }
-        Toggle(R.string.dark_tiles, settings.darkTiles) { model.setDarkTiles(it) }
+        Heading(R.string.block_style)
+        StylePicker(TileStyle.named(settings.tileStyle)) { model.setTileStyle(it) }
+        Spacer(Modifier.height(Og.wp(10)))
         Help(R.string.dark_tiles_help)
         Toggle(R.string.soft_tiles, settings.softTiles) { model.setSoftTiles(it) }
         Toggle(R.string.more_tiles, settings.moreTiles) { model.setMoreTiles(it) }
@@ -286,3 +289,19 @@ private fun LiveSection(settings: OgSettings, model: SettingsViewModel) {
 
 private fun hasNotificationAccess(context: Context): Boolean =
     NotificationManagerCompat.getEnabledListenerPackages(context).contains(ComponentName(context, OgNotificationListener::class.java).packageName)
+
+@Composable
+private fun StylePicker(current: TileStyle, onPick: (TileStyle) -> Unit) {
+    val names = mapOf(TileStyle.COLOUR to R.string.style_colour, TileStyle.DARK to R.string.style_dark, TileStyle.ACCENT to R.string.style_accent)
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(Og.wp(10))) {
+        TileStyle.entries.forEach { style ->
+            val on = style == current
+            Box(
+                Modifier.weight(1f).tilt().background(if (on) Og.colors.accent else Og.colors.tile, Og.shape)
+                    .clickable(remember { MutableInteractionSource() }, null, role = Role.RadioButton) { onPick(style) }
+                    .semantics { selected = on }.padding(vertical = Og.wp(14)),
+                Alignment.Center,
+            ) { BasicText(stringResource(names.getValue(style)), style = Og.text(20f, FontWeight.SemiBold, if (on) androidx.compose.ui.graphics.Color.White else Og.colors.onTile)) }
+        }
+    }
+}

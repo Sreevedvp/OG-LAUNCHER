@@ -3,6 +3,7 @@ package app.oglauncher.home.hub
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -49,7 +50,7 @@ fun HubHost(
     buttons: HubButtons?,
     /** Whether pulling down may open the hub right now, which is when nothing above can be scrolled to. */
     canPullDown: () -> Boolean,
-    content: @Composable () -> Unit,
+    content: @Composable BoxScope.() -> Unit,
 ) {
     val window = LocalActivity.current?.window
     // With gestures the bottom edge belongs to Android: a swipe there goes Home. We leave it alone.
@@ -62,13 +63,13 @@ fun HubHost(
             bars.show(WindowInsetsCompat.Type.systemBars())
             if (enabled) bars.hide(hidden)
         }
-        if (!enabled) onOpen(false)
+
         onPauseOrDispose { onOpen(false) }
     }
     LaunchedEffect(open) {
         // The swipe that opens the hub also calls up Android's bars for a moment. Temporary bars ignore
         // "hide", so make them normal ones first.
-        if (open && !gestures && window != null) {
+        if (open && enabled && !gestures && window != null) {
             val bars = WindowCompat.getInsetsController(window, window.decorView)
             delay(60)
             bars.show(WindowInsetsCompat.Type.systemBars())
@@ -82,7 +83,7 @@ fun HubHost(
             .revealByPullingDown(enabled, canPullDown) { onOpen(true) },
     ) {
         content()
-        if (enabled) {
+        run {
             val notices by store.notices.collectAsStateWithLifecycle()
             val connected by store.connected.collectAsStateWithLifecycle()
             val byPackage = remember(apps) { apps.associateBy { it.packageName } }

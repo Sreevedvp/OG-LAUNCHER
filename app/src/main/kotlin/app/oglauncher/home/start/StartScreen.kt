@@ -62,11 +62,13 @@ import androidx.compose.ui.unit.round
 import androidx.compose.ui.preferredFrameRate
 import androidx.compose.ui.zIndex
 import app.oglauncher.core.data.db.AppRow
+import app.oglauncher.core.design.BlockColors
 import app.oglauncher.core.design.MotionSpec
 import app.oglauncher.core.design.Og
+import app.oglauncher.core.design.OnBlock
 import app.oglauncher.core.design.R as DesignR
 import app.oglauncher.core.design.Turnstile
-import app.oglauncher.core.design.tileSurface
+import app.oglauncher.core.design.block
 import app.oglauncher.core.design.tilt
 import app.oglauncher.core.design.turnstile
 import app.oglauncher.core.domain.tiles.TileOrder
@@ -116,7 +118,6 @@ fun StartScreen(
     onUnpin: (AppRow) -> Unit,
     onResize: (StartTile) -> Unit,
     onReorder: (List<String>) -> Unit,
-    onShowApps: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val metrics = remember(state.columns) { GridMetrics(state.columns) }
@@ -209,16 +210,8 @@ fun StartScreen(
                 }
             }
         }
-        if (state.loaded) {
-            Box(Modifier.fillMaxWidth().padding(Og.wp(13), Og.wp(18)), Alignment.CenterEnd) {
-                val description = stringResource(R.string.all_apps)
-                CircleButton(
-                    DesignR.drawable.ic_og_arrow_right, description, onShowApps,
-                    Modifier.turnstile(turnstile, "arrow", { rows }, with(density) { Og.wp(425).toPx() }),
-                )
-            }
-        }
-        Spacer(Modifier.height(Og.wp(24)).navigationBarsPadding())
+        // Room for the dock.
+        Spacer(Modifier.navigationBarsPadding().height(Og.wp(96)))
     }
 }
 
@@ -264,6 +257,7 @@ private fun Tile(
     onResize: () -> Unit,
 ) {
     val art = rememberAppArt(tile.app)
+    val blockColor = if (tile.size == TileSize.HERO) BlockColors.Indigo else art?.block
     val move = tween<Dp>(MotionSpec.MOVE_MS, easing = MotionSpec.EaseOut)
     val x by animateDpAsState(Og.wp(metrics.offset(position.column)), move, label = "x")
     val y by animateDpAsState(Og.wp(metrics.offset(position.row)), move, label = "y")
@@ -329,16 +323,16 @@ private fun Tile(
                 },
         ) {
             TurningTile(isTurned && back != null, {
-                Box(Modifier.fillMaxSize().tileSurface()) {
+                OnBlock { Box(Modifier.fillMaxSize().block(blockColor)) {
                     if (tile.size == TileSize.HERO) hero() else TileFace(tile, art, metrics, count)
-                }
+                } }
             }) {
-                Box(Modifier.fillMaxSize().tileSurface()) {
+                OnBlock { Box(Modifier.fillMaxSize().block(blockColor)) {
                     if (back != null) {
                         TileBackFace(back, metrics.label, metrics.inset, running)
                         if (back is TileBack.Photos) Name(tile, metrics, Color.White)
                     }
-                }
+                } }
             }
         }
         if (selected && held == null) EditBadges(tile.size, onUnpin, onResize)
@@ -390,11 +384,11 @@ private fun BoxScope.Count(count: Int, small: Boolean, metrics: GridMetrics) {
             .align(Alignment.TopEnd)
             .padding(top = edge, end = edge)
             .defaultMinSize(minWidth = Og.wp(if (small) 21 else 27))
-            .background(if (Og.colors.dark) Og.colors.accent else Color.White, CircleShape)
+            .background(if (Og.colors.inBlock) Color.White else Og.colors.accent, CircleShape)
             .padding(horizontal = Og.wp(5)),
         Alignment.Center,
     ) {
-        BasicText(if (count > 99) "99" else count.toString(), style = Og.text(if (small) 14f else 18f, FontWeight.Bold, if (Og.colors.dark) Color.White else Color(0xFF1A1A1A)))
+        BasicText(if (count > 99) "99" else count.toString(), style = Og.text(if (small) 14f else 18f, FontWeight.Bold, if (Og.colors.inBlock) Color(0xFF1A1A1A) else Color.White))
     }
 }
 

@@ -61,7 +61,8 @@ import app.oglauncher.core.design.MotionSpec
 import app.oglauncher.core.design.Og
 import app.oglauncher.core.design.R as DesignR
 import app.oglauncher.core.design.Turnstile
-import app.oglauncher.core.design.tileSurface
+import app.oglauncher.core.design.OnBlock
+import app.oglauncher.core.design.block
 import app.oglauncher.core.design.tilt
 import app.oglauncher.core.design.turnstile
 import app.oglauncher.core.domain.apps.AppIndex
@@ -276,7 +277,7 @@ private fun AppRowItem(
                     .padding(end = Og.wp(50)),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.size(Og.wp(Metrics.ICON)).tileSurface()) { AppSymbol(art, Og.wp(Metrics.ICON * 0.62f)) }
+                OnBlock { Box(Modifier.size(Og.wp(Metrics.ICON)).block(art?.block)) { AppSymbol(art, Og.wp(Metrics.ICON * 0.62f)) } }
                 BasicText(
                     app.label,
                     Modifier.padding(start = Og.wp(Metrics.TEXT_LEFT)),

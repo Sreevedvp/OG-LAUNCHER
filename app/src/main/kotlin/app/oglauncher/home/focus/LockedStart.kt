@@ -14,11 +14,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.text.BasicText
@@ -47,17 +45,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import app.oglauncher.core.data.RunningLock
 import app.oglauncher.core.data.db.AppRow
 import app.oglauncher.core.design.Og
-import app.oglauncher.core.design.tileSurface
 import app.oglauncher.core.design.tilt
 import app.oglauncher.core.domain.lock.EarlyExit
 import app.oglauncher.home.R
-import app.oglauncher.home.art.AppSymbol
-import app.oglauncher.home.art.rememberAppArt
 import app.oglauncher.home.hub.belowCamera
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Start while a lock runs: the time left, the allowed apps, calls, and a slow way out. */
+/** Start while a lock runs: the time left and allowed apps as plain text on black, calls, and a slow way out. */
 @Composable
 fun LockedStart(
     lock: RunningLock,
@@ -77,14 +72,7 @@ fun LockedStart(
             if (lock.attempts > 0) {
                 BasicText(pluralStringResource(R.plurals.attempts, lock.attempts, lock.attempts), style = Og.text(19f, color = Og.colors.subtle))
             }
-            Column(Modifier.padding(top = Og.wp(34)), Arrangement.spacedBy(Og.wp(12))) {
-                apps.chunked(3).forEach { row ->
-                    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(Og.wp(12))) {
-                        row.forEach { app -> AllowedTile(app, Modifier.weight(1f)) { onOpen(app) } }
-                        repeat(3 - row.size) { Box(Modifier.weight(1f)) }
-                    }
-                }
-            }
+            Column(Modifier.padding(top = Og.wp(30))) { apps.forEach { app -> AllowedApp(app.label) { onOpen(app) } } }
         }
         Column(Modifier.padding(vertical = Og.wp(16)), Arrangement.spacedBy(Og.wp(12))) {
             WideButton(stringResource(R.string.emergency_call), {
@@ -97,16 +85,11 @@ fun LockedStart(
 }
 
 @Composable
-private fun AllowedTile(app: AppRow, modifier: Modifier, onClick: () -> Unit) {
-    val art = rememberAppArt(app)
-    Column(
-        modifier.tilt().tileSurface().clickable(remember { MutableInteractionSource() }, null, onClick = onClick).padding(Og.wp(10)),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(Modifier.size(Og.wp(76))) { AppSymbol(art, Og.wp(44)) }
-        BasicText(app.label, style = Og.text(16f, FontWeight.SemiBold, Og.colors.onTile), maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
+private fun AllowedApp(name: String, onClick: () -> Unit) = BasicText(
+    name,
+    Modifier.fillMaxWidth().tilt().clickable(remember { MutableInteractionSource() }, null, onClick = onClick).padding(vertical = Og.wp(9)),
+    style = Og.text(36f, FontWeight.Light), maxLines = 1, overflow = TextOverflow.Ellipsis,
+)
 
 /** Fills up while held. Letting go starts over. */
 @Composable

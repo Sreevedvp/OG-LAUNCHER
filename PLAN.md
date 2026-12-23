@@ -682,6 +682,7 @@ Test with **2-minute sessions** first, and keep adb connected so the app can be 
 - [ ] Save, restore and resume after reboot
 - [ ] End summary and logs
 - [ ] Fail-open behaviour and the 4-hour cap
+- [ ] **Next: MP3 mode.** While locked, turn the phone into a simple music player: track, artist, play, skip and volume, on black. It controls the music app that is already playing, through Android media sessions (we already have notification access)
 - [ ] Try to bypass it through recents, notifications, links, share menu, split screen, picture-in-picture, bubbles and assistant. Record results
 
 **Acceptance**

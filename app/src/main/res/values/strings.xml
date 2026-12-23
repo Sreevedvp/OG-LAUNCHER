@@ -33,8 +33,14 @@
     <string name="off">Off</string>
 
     <string name="soft_tiles">Rounded tiles</string>
-    <string name="dark_tiles">Dark tiles</string>
-    <string name="dark_tiles_help">Lights up less of the screen, which saves battery on OLED phones.</string>
+    <string name="dark_tiles_help">Dark blocks light up less of the screen, which saves battery on OLED phones.</string>
+    <string name="block_style">Blocks</string>
+    <string name="style_colour">colourful</string>
+    <string name="style_dark">dark</string>
+    <string name="style_accent">one colour</string>
+    <string name="lock_mode">lock mode</string>
+    <string name="lock_mode_help">Only calls and the apps you allow. Black screen, plain text, less battery.</string>
+    <string name="choose_allowed">choose allowed apps</string>
     <string name="live_tiles">Live tiles</string>
     <string name="live_tiles_help">Tiles turn over to show the time, battery, photos, music, screen time and new messages.</string>
     <string name="notification_help">To show message counts, messages and music, allow notification access. They stay on this phone and are never saved.</string>
