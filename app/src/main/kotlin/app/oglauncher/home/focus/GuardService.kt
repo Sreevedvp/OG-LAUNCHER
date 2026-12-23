@@ -28,6 +28,7 @@ import app.oglauncher.core.domain.lock.Guard
 import app.oglauncher.core.domain.lock.Verdict
 import app.oglauncher.core.domain.usage.ForegroundTracker
 import app.oglauncher.home.island.IslandWindow
+import app.oglauncher.home.safety.SafeMode
 import dagger.hilt.android.AndroidEntryPoint
 import java.time.LocalDate
 import javax.inject.Inject
@@ -70,6 +71,8 @@ class GuardService : Service() {
     private var statusesAt = 0L
     private var statusesFor: List<String> = emptyList()
     private val told = HashSet<String>()
+    private var watching: Long? = null
+    private var isWatching = false
     private val current by lazy { locks.running.stateIn(scope, SharingStarted.Eagerly, null) }
 
     private val screenReceiver = object : BroadcastReceiver() {
@@ -84,6 +87,9 @@ class GuardService : Service() {
         super.onCreate()
         val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
         ServiceCompat.startForeground(this, FocusNotices.WATCHING_ID, FocusNotices.watching(this, null), type)
+        if (SafeMode.isOn(this)) return stopSelf()
+        isWatching = true
+        isRunning = true
         screenOn.value = getSystemService(PowerManager::class.java).isInteractive
         val screen = IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_SCREEN_OFF) }
         ContextCompat.registerReceiver(this, screenReceiver, screen, ContextCompat.RECEIVER_NOT_EXPORTED)
@@ -101,6 +107,8 @@ class GuardService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
 
     override fun onDestroy() {
+        if (!isWatching) return scope.cancel()
+        isRunning = false
         unregisterReceiver(screenReceiver)
         island.destroy()
         scope.cancel()
@@ -116,6 +124,7 @@ class GuardService : Service() {
         watched.collectLatest { (lock, rules, on) ->
             // Also closes a lock that ran out while we were not running.
             if (locks.checkpoint()) FocusNotices.lockFinished(this)
+            watchForInterruptions()
             if (lock == null && rules.isEmpty()) {
                 ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
                 stopSelf()
@@ -143,6 +152,14 @@ class GuardService : Service() {
                 delay(pause)
             }
         }
+    }
+
+    private suspend fun watchForInterruptions() {
+        val lock = locks.running.first()
+        if (lock?.id == watching && lock != null) return
+        watching = lock?.id
+        if (lock == null) return LockWatch.end(this)
+        if (LockWatch.begin(this, lock.id, lock.timer.saved.elapsed + lock.timer.remaining)) FocusNotices.lockInterrupted(this)
     }
 
     private fun isOver(): Boolean = current.value?.leftNow() == 0L
@@ -210,6 +227,11 @@ class GuardService : Service() {
     }
 
     companion object {
+        /** In this process. After the phone kills it, this is false again. */
+        @Volatile
+        var isRunning = false
+            private set
+
         private const val TAG = "GuardService"
         private const val LOOK_BACK_MS = 60 * 60_000L
         private const val LOCK_EVERY_MS = 1_000L
@@ -221,12 +243,15 @@ class GuardService : Service() {
         private val CALL_MODES = setOf(AudioManager.MODE_RINGTONE, AudioManager.MODE_IN_CALL, AudioManager.MODE_IN_COMMUNICATION)
 
         /** Harmless when there is nothing to watch: the service checks and stops again. */
-        fun ensure(context: Context) {
-            try {
+        fun ensure(context: Context): Boolean {
+            if (SafeMode.isOn(context)) return false
+            return try {
                 ContextCompat.startForegroundService(context, Intent(context, GuardService::class.java))
+                true
             } catch (e: IllegalStateException) {
                 // Not allowed from the background right now. Opening Start tries again.
                 Log.w(TAG, "Could not start", e)
+                false
             }
         }
     }

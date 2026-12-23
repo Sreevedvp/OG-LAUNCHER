@@ -53,6 +53,17 @@ class UsageRepository @Inject constructor(private val dao: UsageDao, private val
         }
     }
 
+    /** Deletes the recorded history. Recording goes on from now; Android's own older data is not read again. */
+    suspend fun forgetAll(now: Long = System.currentTimeMillis()) = lock.withLock {
+        dao.forgetAll(LocalDate.now().toString(), IngestState("usage", now, now))
+        openNow.value = emptyList()
+    }
+
+    /** Deletes what ended before [date]. */
+    suspend fun prune(date: LocalDate) = lock.withLock {
+        dao.prune(date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli(), date.toString())
+    }
+
     /** One entry per day, oldest first. */
     fun days(from: LocalDate, to: LocalDate, zone: ZoneId = ZoneId.systemDefault()): Flow<List<DayUsage>> {
         val start = from.atStartOfDay(zone).toInstant().toEpochMilli()

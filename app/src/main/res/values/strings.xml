@@ -200,4 +200,24 @@
     <string name="lock_done">finished</string>
     <string name="open_lock">start a lock</string>
     <string name="focus_today">lock mode today</string>
+    <string name="safe_title">safe mode</string>
+    <string name="safe_text">OG Launcher stopped several times in a row, so here is a plain list of your apps. Nothing was deleted.</string>
+    <string name="safe_retry">try again</string>
+    <string name="safe_fresh">start with empty data</string>
+    <string name="safe_fresh_sure">tap again: tiles, limits and history start over</string>
+    <string name="history_replaced">The saved history was damaged. OG Launcher started a new one.</string>
+    <string name="lock_interrupted">Lock mode was interrupted</string>
+    <string name="lock_interrupted_text">It stopped for a while and is blocking again. Turning off battery optimisation for OG Launcher helps to prevent this.</string>
+    <string name="lock_stopped">Lock mode is not blocking</string>
+    <string name="lock_stopped_text">Your phone stopped it. Tap to continue.</string>
+    <string name="history">history</string>
+    <string name="history_help">How long to keep your screen time and past locks. They are stored only on this phone.</string>
+    <string name="keep_all">everything</string>
+    <string name="keep_year">1 year</string>
+    <string name="keep_quarter">3 months</string>
+    <string name="keep_confirm">delete all older than %1$s</string>
+    <string name="delete_history">delete my history</string>
+    <string name="delete_sure">tap again to delete</string>
+    <string name="delete_help">Screen time, unlocks and past locks are deleted for good. Tiles, settings and limits stay.</string>
+    <string name="delete_done">Your history was deleted.</string>
 </resources>

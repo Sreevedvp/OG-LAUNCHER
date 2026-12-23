@@ -6,7 +6,9 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import app.oglauncher.core.data.History
 import app.oglauncher.core.data.UsageRepository
+import app.oglauncher.home.safety.SafeMode
 import app.oglauncher.home.stats.WeeklySender
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -20,13 +22,16 @@ class UsageWorker(context: Context, parameters: WorkerParameters) : CoroutineWor
     @InstallIn(SingletonComponent::class)
     interface Dependencies {
         fun usage(): UsageRepository
+        fun history(): History
         fun weekly(): WeeklySender
     }
 
     override suspend fun doWork(): Result {
+        if (SafeMode.isOn(applicationContext)) return Result.success()
         // Without permission there is nothing to retry; the next run checks again.
         val needs = EntryPointAccessors.fromApplication<Dependencies>(applicationContext)
         needs.usage().refresh()
+        needs.history().prune()
         needs.weekly().sendIfDue(applicationContext)
         return Result.success()
     }

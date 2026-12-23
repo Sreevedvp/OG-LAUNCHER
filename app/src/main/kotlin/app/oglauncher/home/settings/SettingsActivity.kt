@@ -56,6 +56,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import app.oglauncher.core.data.History
 import app.oglauncher.core.data.OgSettings
 import app.oglauncher.core.data.SettingsRepository
 import app.oglauncher.core.design.Accent
@@ -64,6 +65,7 @@ import app.oglauncher.core.design.OgTheme
 import app.oglauncher.core.design.TileStyle
 import app.oglauncher.core.design.tilt
 import app.oglauncher.home.R
+import app.oglauncher.home.focus.Choices
 import app.oglauncher.home.live.OgNotificationListener
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -73,7 +75,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 @HiltViewModel
-class SettingsViewModel @Inject constructor(private val repository: SettingsRepository) : ViewModel() {
+class SettingsViewModel @Inject constructor(private val repository: SettingsRepository, private val history: History) : ViewModel() {
     val settings = repository.settings.stateIn(viewModelScope, SharingStarted.Eagerly, OgSettings())
     fun setAccent(accent: Accent) = viewModelScope.launch { repository.setAccent(accent.name) }
     fun setLight(light: Boolean) = viewModelScope.launch { repository.setLightTheme(light) }
@@ -85,6 +87,11 @@ class SettingsViewModel @Inject constructor(private val repository: SettingsRepo
     fun setIsland(on: Boolean) = viewModelScope.launch { repository.setIsland(on) }
     fun setWeeklyReview(on: Boolean) = viewModelScope.launch { repository.setWeeklyReview(on) }
     fun setOwnNavBar(on: Boolean) = viewModelScope.launch { repository.setOwnNavBar(on) }
+    fun setKeepMonths(months: Int) = viewModelScope.launch {
+        repository.setKeepMonths(months)
+        history.prune()
+    }
+    fun deleteHistory() = viewModelScope.launch { history.deleteAll() }
     fun setPhotos(uris: Set<String>) = viewModelScope.launch { repository.setPhotos(uris) }
 }
 
@@ -143,6 +150,7 @@ private fun SettingsScreen(
         Help(R.string.island_help)
         Toggle(R.string.own_nav_bar, settings.ownNavBar) { model.setOwnNavBar(it) }
         Help(R.string.own_nav_bar_help)
+        HistorySection(settings, model)
         Spacer(Modifier.height(Og.wp(48)))
     }
 }
@@ -307,4 +315,39 @@ private fun StylePicker(current: TileStyle, onPick: (TileStyle) -> Unit) {
             ) { BasicText(stringResource(names.getValue(style)), style = Og.text(20f, FontWeight.SemiBold, if (on) androidx.compose.ui.graphics.Color.White else Og.colors.onTile)) }
         }
     }
+}
+
+@Composable
+private fun HistorySection(settings: OgSettings, model: SettingsViewModel) {
+    // Shortening the time deletes at once, so it asks first, like deleting everything.
+    var shorter by remember { mutableStateOf<Int?>(null) }
+    var deleting by remember { mutableStateOf(false) }
+    var deleted by remember { mutableStateOf(false) }
+    val names = mapOf(0 to stringResource(R.string.keep_all), 12 to stringResource(R.string.keep_year), 3 to stringResource(R.string.keep_quarter))
+    Heading(R.string.history)
+    Help(R.string.history_help)
+    Choices(names.keys.toList(), shorter ?: settings.keepMonths, names::getValue) { months ->
+        val now = settings.keepMonths
+        if (months != 0 && (now == 0 || months < now)) {
+            shorter = months
+        } else {
+            shorter = null
+            model.setKeepMonths(months)
+        }
+    }
+    shorter?.let { months ->
+        TextButton(stringResource(R.string.keep_confirm, names.getValue(months))) {
+            model.setKeepMonths(months)
+            shorter = null
+        }
+    }
+    TextButton(stringResource(if (deleting) R.string.delete_sure else R.string.delete_history)) {
+        if (deleting) {
+            model.deleteHistory()
+            deleted = true
+        }
+        deleting = !deleting
+    }
+    if (deleting) Help(R.string.delete_help)
+    if (deleted) Help(R.string.delete_done)
 }

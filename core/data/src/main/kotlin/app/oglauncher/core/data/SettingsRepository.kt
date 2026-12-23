@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import java.time.LocalDate
@@ -22,10 +23,12 @@ data class OgSettings(
     /** Name of a block style; null means the default. */
     val tileStyle: String? = null,
     val liveTiles: Boolean = true,
-    val hideMessageText: Boolean = false,
+    val hideMessageText: Boolean = true,
     val ownNavBar: Boolean = false,
     val island: Boolean = true,
     val weeklyReview: Boolean = true,
+    /** Months of history to keep. Zero keeps everything. */
+    val keepMonths: Int = 0,
     val photos: Set<String> = emptySet(),
 )
 
@@ -38,10 +41,11 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
             softTiles = it[SOFT_TILES] ?: true,
             tileStyle = it[TILE_STYLE],
             liveTiles = it[LIVE_TILES] ?: true,
-            hideMessageText = it[HIDE_TEXT] ?: false,
+            hideMessageText = it[HIDE_TEXT] ?: true,
             ownNavBar = it[OWN_NAV_BAR] ?: false,
             island = it[ISLAND] ?: true,
             weeklyReview = it[WEEKLY] ?: true,
+            keepMonths = it[KEEP_MONTHS] ?: 0,
             photos = it[PHOTOS] ?: emptySet(),
         )
     }
@@ -57,6 +61,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
     suspend fun setIsland(on: Boolean) = put { it[ISLAND] = on }
     suspend fun setPhotos(uris: Set<String>) = put { it[PHOTOS] = uris }
     suspend fun setWeeklyReview(on: Boolean) = put { it[WEEKLY] = on }
+    suspend fun setKeepMonths(months: Int) = put { it[KEEP_MONTHS] = months }
 
     /** The Monday of the last weekly review that was sent. */
     suspend fun weeklySent(): LocalDate? = store.data.first()[WEEKLY_SENT]?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
@@ -71,20 +76,26 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         store.edit { change(it) }
     }
 
-    private companion object {
-        val ACCENT = stringPreferencesKey("accent")
-        val LIGHT = booleanPreferencesKey("light_theme")
-        val MORE_TILES = booleanPreferencesKey("more_tiles")
-        val SOFT_TILES = booleanPreferencesKey("soft_tiles")
-        val LIVE_TILES = booleanPreferencesKey("live_tiles")
-        val HIDE_TEXT = booleanPreferencesKey("hide_message_text")
-        val OWN_NAV_BAR = booleanPreferencesKey("own_nav_bar")
-        val ISLAND = booleanPreferencesKey("island")
-        val PHOTOS = stringSetPreferencesKey("photos")
-        val START_FILLED = booleanPreferencesKey("start_filled")
-        val HERO_PLACED = booleanPreferencesKey("hero_placed")
-        val TILE_STYLE = stringPreferencesKey("tile_style")
-        val WEEKLY = booleanPreferencesKey("weekly_review")
-        val WEEKLY_SENT = stringPreferencesKey("weekly_sent")
+    internal companion object {
+        fun forgetStart(preferences: androidx.datastore.preferences.core.MutablePreferences) {
+            preferences.remove(START_FILLED)
+            preferences.remove(HERO_PLACED)
+        }
+
+        private val ACCENT = stringPreferencesKey("accent")
+        private val LIGHT = booleanPreferencesKey("light_theme")
+        private val MORE_TILES = booleanPreferencesKey("more_tiles")
+        private val SOFT_TILES = booleanPreferencesKey("soft_tiles")
+        private val LIVE_TILES = booleanPreferencesKey("live_tiles")
+        private val HIDE_TEXT = booleanPreferencesKey("hide_message_text")
+        private val OWN_NAV_BAR = booleanPreferencesKey("own_nav_bar")
+        private val ISLAND = booleanPreferencesKey("island")
+        private val PHOTOS = stringSetPreferencesKey("photos")
+        private val START_FILLED = booleanPreferencesKey("start_filled")
+        private val HERO_PLACED = booleanPreferencesKey("hero_placed")
+        private val TILE_STYLE = stringPreferencesKey("tile_style")
+        private val WEEKLY = booleanPreferencesKey("weekly_review")
+        private val KEEP_MONTHS = intPreferencesKey("keep_months")
+        private val WEEKLY_SENT = stringPreferencesKey("weekly_sent")
     }
 }

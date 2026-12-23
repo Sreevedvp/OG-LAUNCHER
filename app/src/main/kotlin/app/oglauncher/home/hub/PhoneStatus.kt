@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import java.util.Date
@@ -33,15 +34,16 @@ data class PhoneStatus(val time: String = "", val date: String = "", val battery
 @Composable
 fun rememberPhoneStatus(watching: Boolean): PhoneStatus {
     val context = LocalContext.current
+    val locale = LocalConfiguration.current.locales[0]
     var status by remember { mutableStateOf(PhoneStatus()) }
-    DisposableEffect(watching) {
+    DisposableEffect(watching, locale) {
         if (!watching) return@DisposableEffect onDispose { }
 
         fun tick() {
             val now = Date()
             status = status.copy(
                 time = DateFormat.getTimeFormat(context).format(now),
-                date = DateFormat.format(DateFormat.getBestDateTimePattern(context.resources.configuration.locales[0], "EEEEdMMMM"), now).toString(),
+                date = DateFormat.format(DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM"), now).toString(),
             )
         }
 

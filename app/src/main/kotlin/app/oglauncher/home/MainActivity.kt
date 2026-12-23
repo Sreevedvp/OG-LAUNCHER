@@ -3,6 +3,7 @@ package app.oglauncher.home
 import android.content.Intent
 import android.os.Bundle
 import android.os.PowerManager
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
@@ -50,6 +51,8 @@ import app.oglauncher.home.focus.LockSheet
 import app.oglauncher.home.focus.LockedStart
 import app.oglauncher.home.hub.HubButtons
 import app.oglauncher.home.hub.HubHost
+import app.oglauncher.home.safety.SafeHome
+import app.oglauncher.home.safety.SafeMode
 import app.oglauncher.home.start.Dock
 import app.oglauncher.home.start.StartScreen
 import dagger.hilt.android.AndroidEntryPoint
@@ -66,6 +69,23 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        if (SafeMode.isOn(this)) {
+            setContent {
+                OgTheme(Accent.named(null), light = false, soft = true, TileStyle.DARK) {
+                    SafeHome { freshStart ->
+                        SafeMode.leave(this, freshStart)
+                        // A new process, so nothing from before is still open.
+                        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+                        Runtime.getRuntime().exit(0)
+                    }
+                }
+            }
+            return
+        }
+        if (SafeMode.historyWasReplaced) {
+            SafeMode.historyWasReplaced = false
+            Toast.makeText(this, R.string.history_replaced, Toast.LENGTH_LONG).show()
+        }
         setContent {
             val state by viewModel.state.collectAsStateWithLifecycle()
             val lock by viewModel.lock.collectAsStateWithLifecycle()

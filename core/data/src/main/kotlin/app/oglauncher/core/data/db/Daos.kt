@@ -98,6 +98,37 @@ interface UsageDao {
     @Upsert
     suspend fun saveState(state: IngestState)
 
+    @Query("DELETE FROM usage_session WHERE endAt < :before")
+    suspend fun forgetSessions(before: Long)
+
+    @Query("DELETE FROM `unlock` WHERE at < :before")
+    suspend fun forgetUnlocks(before: Long)
+
+    @Query("DELETE FROM app WHERE removedAt IS NOT NULL")
+    suspend fun forgetRemovedApps()
+
+    @Query("DELETE FROM lock_session WHERE endedAt < :before")
+    suspend fun forgetLocks(before: Long)
+
+    @Query("DELETE FROM limit_event WHERE date < :before")
+    suspend fun forgetLimitEvents(before: String)
+
+    @Transaction
+    suspend fun prune(before: Long, date: String) {
+        forgetSessions(before)
+        forgetUnlocks(before)
+        forgetLocks(before)
+        forgetLimitEvents(date)
+    }
+
+    /** Everything recorded so far. A running lock, the limits and today's warnings stay. */
+    @Transaction
+    suspend fun forgetAll(date: String, state: IngestState) {
+        prune(Long.MAX_VALUE, date)
+        forgetRemovedApps()
+        saveState(state)
+    }
+
     /** All or nothing, so running an import twice or crashing halfway cannot double count. */
     @Transaction
     suspend fun replaceFrom(from: Long, sessions: List<UsageSessionRow>, unlocks: List<UnlockRow>, state: IngestState) {

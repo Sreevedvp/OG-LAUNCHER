@@ -18,6 +18,7 @@ import app.oglauncher.core.design.R as DesignR
 import app.oglauncher.core.domain.limits.LimitStage
 import app.oglauncher.core.domain.limits.LimitStatus
 import app.oglauncher.core.domain.usage.UsageSummary
+import app.oglauncher.home.MainActivity
 import app.oglauncher.home.R
 import app.oglauncher.home.stats.StatsActivity
 
@@ -26,6 +27,7 @@ object FocusNotices {
     const val WATCHING_ID = 1
     private const val FINISHED_ID = 2
     private const val WEEKLY_ID = 3
+    private const val GAP_ID = 4
     private const val LIMIT_ID = 100
     private const val QUIET = "watching"
     private const val ALERTS = "alerts"
@@ -63,6 +65,20 @@ object FocusNotices {
         alert(context, context.getString(R.string.lock_finished), context.getString(R.string.lock_finished_text)),
     )
 
+    /** Blocking works again, but there was a gap. */
+    fun lockInterrupted(context: Context) = post(
+        context, GAP_ID, alert(context, context.getString(R.string.lock_interrupted), context.getString(R.string.lock_interrupted_text)),
+    )
+
+    /** Android will not let us start again by ourselves. Opening Start does it. */
+    fun lockStopped(context: Context) = post(
+        context, GAP_ID,
+        alert(
+            context, context.getString(R.string.lock_stopped), context.getString(R.string.lock_stopped_text),
+            PendingIntent.getActivity(context, GAP_ID, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE),
+        ),
+    )
+
     fun limit(context: Context, status: LimitStatus, app: String?) {
         val name = app ?: context.getString(R.string.whole_phone)
         val title = context.getString(if (status.stage == LimitStage.REACHED) R.string.limit_reached else R.string.limit_near, name)
@@ -85,13 +101,14 @@ object FocusNotices {
         )
     }
 
-    private fun alert(context: Context, title: String, text: String): Notification {
+    private fun alert(context: Context, title: String, text: String, opens: PendingIntent = open(context)): Notification {
         channels(context)
         return NotificationCompat.Builder(context, ALERTS)
             .setSmallIcon(DesignR.drawable.ic_og_mark)
             .setContentTitle(title)
             .setContentText(text)
-            .setContentIntent(open(context))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(opens)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .build()
@@ -122,6 +139,17 @@ object FocusNotices {
 /** Picks a lock or limit up again after a restart or an update. */
 class RestartReceiver : android.content.BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) GuardService.ensure(context)
+        when (intent.action) {
+            CHECK -> LockWatch.check(context)
+            Intent.ACTION_BOOT_COMPLETED -> GuardService.ensure(context)
+            Intent.ACTION_MY_PACKAGE_REPLACED -> {
+                LockWatch.end(context)
+                GuardService.ensure(context)
+            }
+        }
+    }
+
+    companion object {
+        const val CHECK = "app.oglauncher.home.CHECK_LOCK"
     }
 }

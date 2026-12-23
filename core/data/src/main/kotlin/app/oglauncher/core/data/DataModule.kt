@@ -2,8 +2,10 @@ package app.oglauncher.core.data
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
@@ -35,7 +37,7 @@ internal object DataModule {
     @Provides
     @Singleton
     fun database(@ApplicationContext context: Context): OgDatabase =
-        Room.databaseBuilder<OgDatabase>(context, "og.db")
+        Room.databaseBuilder<OgDatabase>(context, DataCare.DATABASE)
             .setDriver(BundledSQLiteDriver())
             .setQueryCoroutineContext(Dispatchers.IO)
             .build()
@@ -58,7 +60,11 @@ internal object DataModule {
     @Provides
     @Singleton
     fun preferences(@ApplicationContext context: Context): DataStore<Preferences> =
-        PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("settings") }
+        PreferenceDataStoreFactory.create(
+            // Better default settings than a launcher that cannot start.
+            corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+            migrations = listOf(DataCare.refill(context)),
+        ) { context.preferencesDataStoreFile("settings") }
 
     @Provides
     @Singleton
