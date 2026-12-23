@@ -1,0 +1,6 @@
+<resources>
+    <string name="app_name">OG Launcher</string>
+    <string name="setup_title">og launcher</string>
+    <string name="setup_waiting">checking database</string>
+    <string name="setup_ready">database ready</string>
+</resources>
