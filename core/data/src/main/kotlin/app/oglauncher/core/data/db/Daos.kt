@@ -14,6 +14,10 @@ interface AppDao {
     @Query("SELECT * FROM app WHERE removedAt IS NULL")
     fun observeInstalled(): Flow<List<AppRow>>
 
+    /** Includes removed apps, so their history still counts. */
+    @Query("SELECT DISTINCT packageName FROM app")
+    fun observeKnownPackages(): Flow<List<String>>
+
     @Upsert
     suspend fun save(apps: List<AppRow>)
 
@@ -48,4 +52,46 @@ interface TileDao {
 
     @Query("UPDATE tile SET size = :size WHERE appKey = :appKey")
     suspend fun resize(appKey: String, size: TileSize)
+
+    @Query("UPDATE tile SET position = :position WHERE appKey = :appKey")
+    suspend fun move(appKey: String, position: Int)
+
+    @Transaction
+    suspend fun reorder(keys: List<String>) = keys.forEachIndexed { index, key -> move(key, index) }
+}
+
+@Dao
+interface UsageDao {
+    @Query("SELECT * FROM ingest_state WHERE source = 'usage'")
+    suspend fun state(): IngestState?
+
+    @Query("SELECT * FROM ingest_state WHERE source = 'usage'")
+    fun observeState(): Flow<IngestState?>
+
+    @Query("SELECT * FROM usage_session WHERE endAt > :from AND startAt < :to ORDER BY startAt")
+    fun sessions(from: Long, to: Long): Flow<List<UsageSessionRow>>
+
+    @Query("SELECT at FROM `unlock` WHERE at >= :from AND at < :to")
+    fun unlocks(from: Long, to: Long): Flow<List<Long>>
+
+    @Query("DELETE FROM usage_session WHERE startAt >= :from")
+    suspend fun forgetFrom(from: Long)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun addSessions(sessions: List<UsageSessionRow>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun addUnlocks(unlocks: List<UnlockRow>)
+
+    @Upsert
+    suspend fun saveState(state: IngestState)
+
+    /** All or nothing, so running an import twice or crashing halfway cannot double count. */
+    @Transaction
+    suspend fun replaceFrom(from: Long, sessions: List<UsageSessionRow>, unlocks: List<UnlockRow>, state: IngestState) {
+        forgetFrom(from)
+        addSessions(sessions)
+        addUnlocks(unlocks)
+        saveState(state)
+    }
 }

@@ -17,6 +17,8 @@ enum class SystemRole { PHONE, MESSAGES, BROWSER, PEOPLE, CALENDAR, PHOTOS, CAME
 /** Finds which installed app does each everyday job on this phone. */
 class SystemApps @Inject constructor(@ApplicationContext private val context: Context) {
 
+    val ownPackage: String get() = context.packageName
+
     fun packageFor(role: SystemRole): String? = when (role) {
         SystemRole.PHONE -> context.getSystemService(TelecomManager::class.java)?.defaultDialerPackage
         SystemRole.MESSAGES -> Telephony.Sms.getDefaultSmsPackage(context)

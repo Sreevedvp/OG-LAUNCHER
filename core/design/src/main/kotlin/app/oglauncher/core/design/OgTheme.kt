@@ -1,13 +1,20 @@
 package app.oglauncher.core.design
 
 import androidx.compose.foundation.LocalOverscrollFactory
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -18,8 +25,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 
-/** The twenty Windows Phone accent colours. */
+/** Four colours of our own, then the classic twenty. */
 enum class Accent(val color: Color) {
+    Ember(Color(0xFFF4512C)), Iris(Color(0xFF5B4BFF)), Lagoon(Color(0xFF079992)), Ink(Color(0xFF3A3F4B)),
     Lime(Color(0xFFA4C400)), Green(Color(0xFF60A917)), Emerald(Color(0xFF008A00)), Teal(Color(0xFF00ABA9)),
     Cyan(Color(0xFF1BA1E2)), Cobalt(Color(0xFF0050EF)), Indigo(Color(0xFF6A00FF)), Violet(Color(0xFFAA00FF)),
     Pink(Color(0xFFF472D0)), Magenta(Color(0xFFD80073)), Crimson(Color(0xFFA20025)), Red(Color(0xFFE51400)),
@@ -27,13 +35,13 @@ enum class Accent(val color: Color) {
     Olive(Color(0xFF6D8764)), Steel(Color(0xFF647687)), Mauve(Color(0xFF76608A)), Taupe(Color(0xFF87794E));
 
     companion object {
-        val Default = Cobalt
+        val Default = Ember
         fun named(name: String?): Accent = entries.firstOrNull { it.name == name } ?: Default
     }
 }
 
 @Immutable
-data class OgColors(val accent: Color, val light: Boolean) {
+data class OgColors(val accent: Color, val light: Boolean, val soft: Boolean = true) {
     val background = if (light) Color.White else Color.Black
     val foreground = if (light) Color.Black else Color.White
     val subtle = foreground.copy(alpha = 0.6f)
@@ -56,6 +64,9 @@ private val LocalUnit = staticCompositionLocalOf { 1.dp }
 object Og {
     val colors: OgColors @Composable get() = LocalColors.current
 
+    /** Soft corners are our look; square is the classic one. */
+    val shape: Shape @Composable get() = if (colors.soft) RoundedCornerShape(wp(9)) else RectangleShape
+
     /** Converts a length on Windows Phone's 480-unit-wide canvas to this screen. */
     @Composable
     fun wp(units: Float): Dp = LocalUnit.current * units
@@ -73,12 +84,12 @@ object Og {
 }
 
 @Composable
-fun OgTheme(accent: Accent, light: Boolean, content: @Composable () -> Unit) {
+fun OgTheme(accent: Accent, light: Boolean, soft: Boolean, content: @Composable () -> Unit) {
     BoxWithConstraints {
         // Beyond a large phone, tiles stop growing.
         val unit = min(maxWidth, 600.dp) / 480
         CompositionLocalProvider(
-            LocalColors provides OgColors(accent.color, light),
+            LocalColors provides OgColors(accent.color, light, soft),
             LocalUnit provides unit,
             // Android's glow and stretch have no place here.
             LocalOverscrollFactory provides null,
@@ -86,3 +97,13 @@ fun OgTheme(accent: Accent, light: Boolean, content: @Composable () -> Unit) {
         )
     }
 }
+
+/** The tile background: a gentle slope of light in our look, flat colour in the classic one. */
+@Composable
+fun Modifier.tileSurface(color: Color): Modifier = clip(Og.shape).background(
+    if (Og.colors.soft) {
+        Brush.linearGradient(listOf(lerp(color, Color.White, 0.10f), color, lerp(color, Color.Black, 0.14f)))
+    } else {
+        Brush.linearGradient(listOf(color, color))
+    },
+)

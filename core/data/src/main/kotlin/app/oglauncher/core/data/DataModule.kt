@@ -10,6 +10,7 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import app.oglauncher.core.data.db.AppDao
 import app.oglauncher.core.data.db.OgDatabase
 import app.oglauncher.core.data.db.TileDao
+import app.oglauncher.core.data.db.UsageDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -42,6 +43,9 @@ internal object DataModule {
 
     @Provides
     fun tileDao(database: OgDatabase): TileDao = database.tileDao()
+
+    @Provides
+    fun usageDao(database: OgDatabase): UsageDao = database.usageDao()
 
     @Provides
     @Singleton

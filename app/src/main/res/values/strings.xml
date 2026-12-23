@@ -29,4 +29,46 @@
     <string name="more_tiles_help">Fits three medium tiles across instead of two.</string>
     <string name="on">On</string>
     <string name="off">Off</string>
+
+    <string name="soft_tiles">Soft tiles</string>
+    <string name="live_tiles">Live tiles</string>
+    <string name="live_tiles_help">Tiles turn over to show the time, battery, photos, music, screen time and new messages.</string>
+    <string name="notification_help">To show message counts, messages and music, allow notification access. They stay on this phone and are never saved.</string>
+    <string name="notification_access">allow notification access</string>
+    <string name="notification_access_change">notification access</string>
+    <string name="hide_text">Hide message text on tiles</string>
+    <string name="choose_photos">choose photos for the photos tile</string>
+    <string name="change_photos">change photos (%1$d chosen)</string>
+    <string name="own_nav_bar">OG navigation bar</string>
+    <string name="own_nav_bar_help">Hides the system bar on Start and the app list. Swipe up from the bottom edge to bring up ours. Inside other apps, Android always shows its own.</string>
+    <string name="nav_back">Back</string>
+    <string name="nav_start">Start</string>
+    <string name="nav_hide">Hide bar</string>
+
+    <string name="charging">charging</string>
+    <string name="battery">battery</string>
+    <string name="no_alarm">no alarm set</string>
+    <plurals name="unlocks_today">
+        <item quantity="one">%d unlock today</item>
+        <item quantity="other">%d unlocks today</item>
+    </plurals>
+
+    <string name="stats_label">OG Stats</string>
+    <string name="stats_header">OG STATS</string>
+    <string name="today">today</string>
+    <string name="week">week</string>
+    <string name="usage_title">see your screen time</string>
+    <string name="usage_help">Allow usage access for OG Launcher to see how long you spend in each app. Everything is kept on this phone.</string>
+    <string name="usage_allow">allow usage access</string>
+    <string name="hours_chart">Screen time by hour, %1$s in total</string>
+    <string name="week_chart">Screen time by day, %1$s on average</string>
+    <plurals name="average_over">
+        <item quantity="one">average over %d day</item>
+        <item quantity="other">average over %d days</item>
+    </plurals>
+    <plurals name="opens">
+        <item quantity="one">opened once</item>
+        <item quantity="other">opened %d times</item>
+    </plurals>
+    <string name="opens_and_longest">%1$s, longest %2$s</string>
 </resources>

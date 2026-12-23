@@ -43,7 +43,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -58,6 +57,7 @@ import app.oglauncher.core.design.MotionSpec
 import app.oglauncher.core.design.Og
 import app.oglauncher.core.design.R as DesignR
 import app.oglauncher.core.design.Turnstile
+import app.oglauncher.core.design.tileSurface
 import app.oglauncher.core.design.tilt
 import app.oglauncher.core.design.turnstile
 import app.oglauncher.core.domain.apps.AppIndex
@@ -90,6 +90,8 @@ fun AppListScreen(
     list: LazyListState,
     turnstile: Turnstile,
     isShown: Boolean,
+    query: String?,
+    onQuery: (String?) -> Unit,
     onOpen: (AppRow) -> Unit,
     onPin: (AppRow) -> Unit,
     onUninstall: (AppRow) -> Unit,
@@ -97,13 +99,12 @@ fun AppListScreen(
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
-    var query by rememberSaveable { mutableStateOf<String?>(null) }
     var jumping by rememberSaveable { mutableStateOf(false) }
     var menuFor by rememberSaveable { mutableStateOf<String?>(null) }
 
     LaunchedEffect(isShown) {
         if (!isShown) {
-            query = null
+            onQuery(null)
             jumping = false
             menuFor = null
         }
@@ -112,7 +113,7 @@ fun AppListScreen(
         when {
             jumping -> jumping = false
             menuFor != null -> menuFor = null
-            else -> query = null
+            else -> onQuery(null)
         }
     }
 
@@ -127,7 +128,7 @@ fun AppListScreen(
         val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         Column(Modifier.fillMaxSize().imePadding()) {
             if (query != null) {
-                SearchBox({ if (query != null) query = it }, onGo = { found?.firstOrNull()?.let(onOpen) }, Modifier.statusBarsPadding())
+                SearchBox({ onQuery(it) }, onGo = { found?.firstOrNull()?.let(onOpen) }, Modifier.statusBarsPadding())
             }
             Box(Modifier.weight(1f)) {
                 LazyColumn(
@@ -170,7 +171,7 @@ fun AppListScreen(
             CircleButton(
                 DesignR.drawable.ic_og_search,
                 stringResource(R.string.search),
-                { menuFor = null; query = "" },
+                { menuFor = null; onQuery("") },
                 Modifier.padding(start = Og.wp(Metrics.SEARCH_LEFT), top = top + Og.wp(17)),
                 mirrored = true,
             )
@@ -198,7 +199,7 @@ private fun LetterHeader(letter: Char, turnstile: Turnstile, list: LazyListState
             .turnstile(turnstile, letter, { list.rankOf(letter.toString()) }, left)
             .tilt()
             .size(Og.wp(Metrics.ICON))
-            .border(Og.wp(2.5f), Og.colors.accent)
+            .border(Og.wp(2.5f), Og.colors.accent, Og.shape)
             .clickable(remember { MutableInteractionSource() }, null, onClick = onClick)
             .semantics { contentDescription = description },
     ) {
@@ -238,7 +239,7 @@ private fun AppRowItem(
                 .padding(start = Og.wp(Metrics.ICON_LEFT), bottom = Og.wp(Metrics.GAP)),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.size(Og.wp(Metrics.ICON)).background(art?.color ?: Og.colors.accent).clipToBounds()) {
+            Box(Modifier.size(Og.wp(Metrics.ICON)).tileSurface(art?.color ?: Og.colors.accent)) {
                 AppSymbol(art, Og.wp(Metrics.ICON * 0.62f))
             }
             BasicText(
@@ -291,8 +292,8 @@ private fun SearchBox(onChange: (String) -> Unit, onGo: () -> Unit, modifier: Mo
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = Og.wp(13), vertical = Og.wp(12))
-            .border(Og.wp(2.5f), Og.colors.accent)
-            .background(Color.White)
+            .border(Og.wp(2.5f), Og.colors.accent, Og.shape)
+            .background(Color.White, Og.shape)
             .padding(Og.wp(12), Og.wp(9))
             .focusRequester(focus)
             .semantics { contentDescription = hint },

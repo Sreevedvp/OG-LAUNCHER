@@ -4,12 +4,14 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -30,32 +33,47 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.round
 import androidx.compose.ui.zIndex
 import app.oglauncher.core.data.db.AppRow
 import app.oglauncher.core.design.MotionSpec
 import app.oglauncher.core.design.Og
 import app.oglauncher.core.design.R as DesignR
 import app.oglauncher.core.design.Turnstile
+import app.oglauncher.core.design.tileSurface
 import app.oglauncher.core.design.tilt
 import app.oglauncher.core.design.turnstile
+import app.oglauncher.core.domain.tiles.TileOrder
+import app.oglauncher.core.domain.tiles.TilePacker
+import app.oglauncher.core.domain.tiles.TilePosition
 import app.oglauncher.core.domain.tiles.TileSize
 import app.oglauncher.home.LauncherState
 import app.oglauncher.home.R
@@ -63,6 +81,12 @@ import app.oglauncher.home.StartTile
 import app.oglauncher.home.art.AppArt
 import app.oglauncher.home.art.AppSymbol
 import app.oglauncher.home.art.rememberAppArt
+import app.oglauncher.home.live.LiveContent
+import app.oglauncher.home.live.TileBack
+import app.oglauncher.home.live.TileBackFace
+import kotlin.random.Random
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** Tile grid sizes in Windows Phone units, measured from real 768 x 1280 screenshots. */
 private class GridMetrics(columns: Int) {
@@ -79,6 +103,9 @@ private class GridMetrics(columns: Int) {
 @Composable
 fun StartScreen(
     state: LauncherState,
+    live: LiveContent,
+    /** Start is in view and nothing covers it. Live tiles rest otherwise. */
+    active: Boolean,
     scroll: ScrollState,
     editing: String?,
     onEdit: (String?) -> Unit,
@@ -86,16 +113,33 @@ fun StartScreen(
     onOpen: (AppRow) -> Unit,
     onUnpin: (AppRow) -> Unit,
     onResize: (StartTile) -> Unit,
+    onReorder: (List<String>) -> Unit,
     onShowApps: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val metrics = remember(state.columns) { GridMetrics(state.columns) }
-
     BackHandler(enabled = editing != null) { onEdit(null) }
+
+    // While a tile is dragged the new order lives here; it is saved when the finger lifts.
+    var draft by remember { mutableStateOf<List<String>?>(null) }
+    val saved = state.tiles.map { it.app.key }
+    LaunchedEffect(saved) { draft = null }
+    val order = draft ?: saved
+    val byKey = remember(state.tiles) { state.tiles.associateBy { it.app.key } }
+    val tiles = order.mapNotNull(byKey::get)
+    val positions = remember(tiles, state.columns) { TilePacker.pack(tiles.map { it.size }, state.columns) }
+    val rows = TilePacker.rowCount(tiles.map { it.size }, positions)
+
+    val turned = rememberTurnedTiles(tiles, live, active && editing == null)
+    val density = LocalDensity.current
+    val stepPx = with(density) { Og.wp(metrics.offset(1)).toPx() }
+    val scope = rememberCoroutineScope()
+    var viewport by remember { mutableIntStateOf(0) }
 
     Column(
         modifier
             .fillMaxSize()
+            .onSizeChanged { viewport = it.height }
             .clickable(remember { MutableInteractionSource() }, null, enabled = editing != null) { onEdit(null) }
             .verticalScroll(scroll),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -104,18 +148,25 @@ fun StartScreen(
         Spacer(Modifier.height(Og.wp(12)))
         Box(
             Modifier
-                .size(Og.wp(480), if (state.rows == 0) Og.wp(0) else Og.wp(metrics.span(state.rows)))
+                .size(Og.wp(480), if (rows == 0) Og.wp(0) else Og.wp(metrics.span(rows)))
                 .padding(horizontal = Og.wp(metrics.margin)),
         ) {
-            val firstRow = { (scroll.value / GRID_ROW_PX_GUESS).toInt() }
-            state.tiles.forEach { tile ->
+            tiles.forEachIndexed { index, tile ->
                 key(tile.app.key) {
+                    val position = positions[index]
+                    val currentOrder by rememberUpdatedState(order)
+                    val currentLayout by rememberUpdatedState(tiles.zip(positions))
                     Tile(
                         tile = tile,
+                        position = position,
                         metrics = metrics,
                         editing = editing,
                         turnstile = turnstile,
-                        firstVisibleRow = firstRow,
+                        firstVisibleRow = { (scroll.value / stepPx).toInt() },
+                        back = live.backFor(tile.app)?.takeIf { tile.size != TileSize.SMALL },
+                        count = live.counts[tile.app.packageName] ?: 0,
+                        isTurned = tile.app.key in turned,
+                        running = active,
                         onClick = {
                             when (editing) {
                                 null -> onOpen(tile.app)
@@ -124,6 +175,27 @@ fun StartScreen(
                             }
                         },
                         onLongClick = { onEdit(tile.app.key) },
+                        onDrag = { center ->
+                            val column = (center.x / stepPx).toInt()
+                            val row = (center.y / stepPx).toInt()
+                            val target = currentLayout.firstOrNull { (other, at) ->
+                                column in at.column until at.column + other.size.columns && row in at.row until at.row + other.size.rows
+                            }?.first?.app?.key
+                            if (target != null && target != tile.app.key) {
+                                draft = TileOrder.move(currentOrder, tile.app.key, target)
+                            } else if (target == null && row >= currentLayout.maxOf { (other, at) -> at.row + other.size.rows }) {
+                                draft = currentOrder - tile.app.key + tile.app.key
+                            }
+                            // Near the top or bottom edge, bring more tiles into view.
+                            val onScreen = center.y - scroll.value
+                            val push = when {
+                                onScreen < viewport * 0.12f -> -stepPx * 0.12f
+                                onScreen > viewport * 0.82f -> stepPx * 0.12f
+                                else -> 0f
+                            }
+                            if (push != 0f) scope.launch { scroll.scrollBy(push) }
+                        },
+                        onDrop = { draft?.let(onReorder) },
                         onUnpin = {
                             onEdit(null)
                             onUnpin(tile.app)
@@ -138,7 +210,7 @@ fun StartScreen(
                 val description = stringResource(R.string.all_apps)
                 CircleButton(
                     DesignR.drawable.ic_og_arrow_right, description, onShowApps,
-                    Modifier.turnstile(turnstile, "arrow", { state.rows }, with(LocalDensity.current) { Og.wp(425).toPx() }),
+                    Modifier.turnstile(turnstile, "arrow", { rows }, with(density) { Og.wp(425).toPx() }),
                 )
             }
         }
@@ -146,25 +218,50 @@ fun StartScreen(
     }
 }
 
-/** Used only to order the turnstile, so a rough row height is enough. */
-private const val GRID_ROW_PX_GUESS = 180f
+/** Turns one tile over at a time, at irregular moments, and lets it rest before its next turn. */
+@Composable
+private fun rememberTurnedTiles(tiles: List<StartTile>, live: LiveContent, running: Boolean): Set<String> {
+    var turned by remember { mutableStateOf(emptySet<String>()) }
+    val candidates by rememberUpdatedState(
+        tiles.filter { it.size != TileSize.SMALL && live.backFor(it.app) != null }.map { it.app.key },
+    )
+    LaunchedEffect(running) {
+        val resting = ArrayDeque<String>()
+        while (running) {
+            delay(Random.nextLong(1_800, 4_200))
+            turned = turned intersect candidates.toSet()
+            val next = candidates.filter { it !in resting }.randomOrNull() ?: candidates.randomOrNull() ?: continue
+            turned = if (next in turned) turned - next else turned + next
+            resting.addLast(next)
+            while (resting.size > (candidates.size - 1).coerceIn(0, 2)) resting.removeFirst()
+        }
+    }
+    return turned
+}
 
 @Composable
 private fun Tile(
     tile: StartTile,
+    position: TilePosition,
     metrics: GridMetrics,
     editing: String?,
     turnstile: Turnstile,
     firstVisibleRow: () -> Int,
+    back: TileBack?,
+    count: Int,
+    isTurned: Boolean,
+    running: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    onDrag: (Offset) -> Unit,
+    onDrop: () -> Unit,
     onUnpin: () -> Unit,
     onResize: () -> Unit,
 ) {
     val art = rememberAppArt(tile.app)
     val move = tween<Dp>(MotionSpec.MOVE_MS, easing = MotionSpec.EaseOut)
-    val x by animateDpAsState(Og.wp(metrics.offset(tile.position.column)), move, label = "x")
-    val y by animateDpAsState(Og.wp(metrics.offset(tile.position.row)), move, label = "y")
+    val x by animateDpAsState(Og.wp(metrics.offset(position.column)), move, label = "x")
+    val y by animateDpAsState(Og.wp(metrics.offset(position.row)), move, label = "y")
     val width by animateDpAsState(Og.wp(metrics.span(tile.size.columns)), move, label = "width")
     val height by animateDpAsState(Og.wp(metrics.span(tile.size.rows)), move, label = "height")
 
@@ -172,59 +269,124 @@ private fun Tile(
     val away = tween<Float>(MotionSpec.MOVE_MS, easing = MotionSpec.EaseOut)
     val scale by animateFloatAsState(if (editing != null && !selected) 0.92f else 1f, away, label = "scale")
     val fade by animateFloatAsState(if (editing != null && !selected) 0.6f else 1f, away, label = "fade")
-    val left = with(LocalDensity.current) { (Og.wp(metrics.margin) + x).toPx() }
+    val density = LocalDensity.current
+    val left = with(density) { (Og.wp(metrics.margin) + x).toPx() }
+
+    // Top left corner of the dragged tile, in grid pixels. Null when it sits in its place.
+    var held by remember { mutableStateOf<Offset?>(null) }
+    val longClick by rememberUpdatedState(onLongClick)
+    val drag by rememberUpdatedState(onDrag)
+    val drop by rememberUpdatedState(onDrop)
+    val place by rememberUpdatedState(with(density) { Offset(x.toPx(), y.toPx()) })
+    val editLabel = stringResource(R.string.edit_tile)
 
     Box(
         Modifier
-            .zIndex(if (selected) 1f else 0f)
-            .offset(x, y)
+            .zIndex(if (held != null) 2f else if (selected) 1f else 0f)
+            .offset { (held ?: with(density) { Offset(x.toPx(), y.toPx()) }).round() }
             .size(width, height)
-            .turnstile(turnstile, tile.app.key, { tile.position.row - firstVisibleRow() }, left),
+            .turnstile(turnstile, tile.app.key, { position.row - firstVisibleRow() }, left),
     ) {
         Box(
             Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
+                    scaleX = if (held != null) 1.05f else scale
+                    scaleY = if (held != null) 1.05f else scale
                     alpha = fade
                 }
                 .tilt(enabled = editing == null)
-                .background(art?.color ?: Og.colors.accent)
-                .clipToBounds()
-                .semantics(mergeDescendants = true) { contentDescription = tile.app.label }
-                .combinedClickable(
-                    remember { MutableInteractionSource() }, null,
-                    onLongClickLabel = stringResource(R.string.edit_tile),
-                    onLongClick = onLongClick,
-                    onClick = onClick,
-                ),
+                .semantics(mergeDescendants = true) {
+                    contentDescription = if (count > 0) "${tile.app.label}, $count" else tile.app.label
+                    onLongClick(editLabel) { longClick(); true }
+                }
+                .clickable(remember { MutableInteractionSource() }, null, onClick = onClick)
+                .pointerInput(Unit) {
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = {
+                            longClick()
+                            held = place
+                        },
+                        onDragEnd = {
+                            held = null
+                            drop()
+                        },
+                        onDragCancel = {
+                            held = null
+                            drop()
+                        },
+                    ) { change, amount ->
+                        change.consume()
+                        val next = (held ?: place) + amount
+                        held = next
+                        drag(next + Offset(size.width / 2f, size.height / 2f))
+                    }
+                },
         ) {
-            TileFace(tile, art, metrics)
+            TurningTile(isTurned && back != null, {
+                Box(Modifier.fillMaxSize().tileSurface(art?.color ?: Og.colors.accent)) { TileFace(tile, art, metrics, count) }
+            }) {
+                Box(Modifier.fillMaxSize().tileSurface(art?.color ?: Og.colors.accent)) {
+                    if (back != null) {
+                        TileBackFace(back, metrics.label, metrics.inset, running)
+                        if (back is TileBack.Photos) Name(tile, metrics)
+                    }
+                }
+            }
         }
-        if (selected) EditBadges(tile.size, onUnpin, onResize)
+        if (selected && held == null) EditBadges(tile.size, onUnpin, onResize)
     }
 }
 
+/** Flips around its middle like a card. The faces swap when the tile is edge on. */
 @Composable
-private fun BoxScope.TileFace(tile: StartTile, art: AppArt?, metrics: GridMetrics) {
+private fun TurningTile(turned: Boolean, front: @Composable () -> Unit, back: @Composable () -> Unit) {
+    val angle by animateFloatAsState(if (turned) 180f else 0f, tween(MotionSpec.FLIP_MS, easing = EaseOutCubic), label = "flip")
+    val showBack by remember { derivedStateOf { angle > 90f } }
+    Box(
+        Modifier.fillMaxSize().graphicsLayer {
+            rotationX = if (showBack) angle - 180f else angle
+            cameraDistance = 14f
+        },
+    ) { if (showBack) back() else front() }
+}
+
+@Composable
+private fun BoxScope.TileFace(tile: StartTile, art: AppArt?, metrics: GridMetrics, count: Int) {
     val small = tile.size == TileSize.SMALL
-    val dateFace = tile.showsDate && !small
-    if (dateFace) {
+    if (tile.showsDate && !small) {
         DateFace(tile.size, metrics)
     } else {
         AppSymbol(art, Og.wp(metrics.span(tile.size.rows) * if (small) 0.5f else 0.37f), fillsTile = tile.size != TileSize.WIDE)
     }
-    val pictureHasOwnName = art is AppArt.Picture && tile.size == TileSize.MEDIUM
-    if (!small && !pictureHasOwnName) {
-        BasicText(
-            tile.app.label,
-            Modifier.align(Alignment.BottomStart).padding(start = Og.wp(metrics.inset), end = Og.wp(metrics.inset), bottom = Og.wp(metrics.inset * 0.9f)),
-            style = Og.text(metrics.label, FontWeight.SemiBold, Color.White),
-            maxLines = 1,
-            overflow = TextOverflow.Clip,
-            softWrap = false,
-        )
+    if (count > 0) Count(count, small, metrics)
+    if (!small && !(art is AppArt.Picture && tile.size == TileSize.MEDIUM)) Name(tile, metrics)
+}
+
+@Composable
+private fun BoxScope.Name(tile: StartTile, metrics: GridMetrics) = BasicText(
+    tile.app.label,
+    Modifier.align(Alignment.BottomStart).padding(start = Og.wp(metrics.inset), end = Og.wp(metrics.inset), bottom = Og.wp(metrics.inset * 0.9f)),
+    style = Og.text(metrics.label, FontWeight.SemiBold, Color.White),
+    maxLines = 1,
+    overflow = TextOverflow.Clip,
+    softWrap = false,
+)
+
+/** A white pill in the corner. */
+@Composable
+private fun BoxScope.Count(count: Int, small: Boolean, metrics: GridMetrics) {
+    val edge = Og.wp(if (small) 5f else metrics.inset)
+    Box(
+        Modifier
+            .align(Alignment.TopEnd)
+            .padding(top = edge, end = edge)
+            .defaultMinSize(minWidth = Og.wp(if (small) 21 else 27))
+            .background(Color.White, CircleShape)
+            .padding(horizontal = Og.wp(5)),
+        Alignment.Center,
+    ) {
+        BasicText(if (count > 99) "99" else count.toString(), style = Og.text(if (small) 14f else 18f, FontWeight.Bold, Color(0xFF1A1A1A)))
     }
 }
 

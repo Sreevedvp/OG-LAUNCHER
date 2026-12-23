@@ -1,6 +1,8 @@
 package app.oglauncher.home.settings
 
 import android.app.role.RoleManager
+import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
@@ -8,6 +10,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia
+import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
@@ -45,6 +50,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -55,8 +61,10 @@ import app.oglauncher.core.data.SettingsRepository
 import app.oglauncher.core.design.Accent
 import app.oglauncher.core.design.Og
 import app.oglauncher.core.design.OgTheme
+import app.oglauncher.core.design.tileSurface
 import app.oglauncher.core.design.tilt
 import app.oglauncher.home.R
+import app.oglauncher.home.live.OgNotificationListener
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -70,6 +78,11 @@ class SettingsViewModel @Inject constructor(private val repository: SettingsRepo
     fun setAccent(accent: Accent) = viewModelScope.launch { repository.setAccent(accent.name) }
     fun setLight(light: Boolean) = viewModelScope.launch { repository.setLightTheme(light) }
     fun setMoreTiles(more: Boolean) = viewModelScope.launch { repository.setMoreTiles(more) }
+    fun setSoftTiles(on: Boolean) = viewModelScope.launch { repository.setSoftTiles(on) }
+    fun setLiveTiles(on: Boolean) = viewModelScope.launch { repository.setLiveTiles(on) }
+    fun setHideText(on: Boolean) = viewModelScope.launch { repository.setHideMessageText(on) }
+    fun setOwnNavBar(on: Boolean) = viewModelScope.launch { repository.setOwnNavBar(on) }
+    fun setPhotos(uris: Set<String>) = viewModelScope.launch { repository.setPhotos(uris) }
 }
 
 @AndroidEntryPoint
@@ -85,8 +98,8 @@ class SettingsActivity : ComponentActivity() {
                 isAppearanceLightStatusBars = settings.lightTheme
                 isAppearanceLightNavigationBars = settings.lightTheme
             }
-            OgTheme(Accent.named(settings.accent), settings.lightTheme) {
-                SettingsScreen(settings, viewModel::setAccent, viewModel::setLight, viewModel::setMoreTiles)
+            OgTheme(Accent.named(settings.accent), settings.lightTheme, settings.softTiles) {
+                SettingsScreen(settings, viewModel)
             }
         }
     }
@@ -95,9 +108,7 @@ class SettingsActivity : ComponentActivity() {
 @Composable
 private fun SettingsScreen(
     settings: OgSettings,
-    onAccent: (Accent) -> Unit,
-    onLight: (Boolean) -> Unit,
-    onMoreTiles: (Boolean) -> Unit,
+    model: SettingsViewModel,
 ) {
     Column(
         Modifier
@@ -113,10 +124,14 @@ private fun SettingsScreen(
         Spacer(Modifier.height(Og.wp(18)))
         HomeSection()
         Heading(R.string.accent_colour)
-        AccentPicker(Accent.named(settings.accent), onAccent)
-        Toggle(R.string.light_background, settings.lightTheme, onLight)
-        Toggle(R.string.more_tiles, settings.moreTiles, onMoreTiles)
-        BasicText(stringResource(R.string.more_tiles_help), style = Og.text(19f, color = Og.colors.subtle))
+        AccentPicker(Accent.named(settings.accent)) { model.setAccent(it) }
+        Toggle(R.string.light_background, settings.lightTheme) { model.setLight(it) }
+        Toggle(R.string.soft_tiles, settings.softTiles) { model.setSoftTiles(it) }
+        Toggle(R.string.more_tiles, settings.moreTiles) { model.setMoreTiles(it) }
+        Help(R.string.more_tiles_help)
+        LiveSection(settings, model)
+        Toggle(R.string.own_nav_bar, settings.ownNavBar) { model.setOwnNavBar(it) }
+        Help(R.string.own_nav_bar_help)
         Spacer(Modifier.height(Og.wp(48)))
     }
 }
@@ -157,7 +172,7 @@ private fun TextButton(text: String, onClick: () -> Unit) {
         Modifier
             .padding(top = Og.wp(14))
             .tilt()
-            .border(Og.wp(2.5f), Og.colors.foreground)
+            .border(Og.wp(2.5f), Og.colors.foreground, Og.shape)
             .clickable(remember { MutableInteractionSource() }, null, role = Role.Button, onClick = onClick)
             .padding(Og.wp(18), Og.wp(9)),
     ) { BasicText(text, style = Og.text(22f, FontWeight.SemiBold)) }
@@ -180,8 +195,8 @@ private fun AccentPicker(current: Accent, onPick: (Accent) -> Unit) {
                         Modifier
                             .tilt()
                             .size(Og.wp(99))
-                            .background(accent.color)
-                            .then(if (accent == current) Modifier.border(Og.wp(5), Og.colors.foreground) else Modifier)
+                            .tileSurface(accent.color)
+                            .then(if (accent == current) Modifier.border(Og.wp(5), Og.colors.foreground, Og.shape) else Modifier)
                             .clickable(remember { MutableInteractionSource() }, null) { onPick(accent) }
                             .semantics {
                                 contentDescription = accent.name
@@ -220,3 +235,49 @@ private fun Toggle(label: Int, on: Boolean, onChange: (Boolean) -> Unit) {
         }
     }
 }
+
+@Composable
+private fun Help(text: Int) = BasicText(stringResource(text), style = Og.text(19f, color = Og.colors.subtle))
+
+private const val MAX_PHOTOS = 9
+
+@Composable
+private fun LiveSection(settings: OgSettings, model: SettingsViewModel) {
+    val context = LocalContext.current
+    var allowed by remember { mutableStateOf(hasNotificationAccess(context)) }
+    LifecycleResumeEffect(Unit) {
+        allowed = hasNotificationAccess(context)
+        onPauseOrDispose { }
+    }
+    val pick = rememberLauncherForActivityResult(PickMultipleVisualMedia(MAX_PHOTOS)) { uris ->
+        if (uris.isNotEmpty()) {
+            // Without this, access to the photos would end when the app restarts.
+            val kept = uris.filter { uri ->
+                runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }.isSuccess
+            }
+            settings.photos.map(android.net.Uri::parse).filter { it !in kept }.forEach { old ->
+                runCatching { context.contentResolver.releasePersistableUriPermission(old, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            }
+            model.setPhotos(kept.mapTo(HashSet()) { it.toString() })
+        }
+    }
+
+    Toggle(R.string.live_tiles, settings.liveTiles) { model.setLiveTiles(it) }
+    Help(R.string.live_tiles_help)
+    if (!settings.liveTiles) return
+    if (allowed) {
+        Toggle(R.string.hide_text, settings.hideMessageText) { model.setHideText(it) }
+    } else {
+        Spacer(Modifier.height(Og.wp(18)))
+        Help(R.string.notification_help)
+    }
+    TextButton(stringResource(if (allowed) R.string.notification_access_change else R.string.notification_access)) {
+        context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+    }
+    TextButton(if (settings.photos.isEmpty()) stringResource(R.string.choose_photos) else stringResource(R.string.change_photos, settings.photos.size)) {
+        pick.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
+    }
+}
+
+private fun hasNotificationAccess(context: Context): Boolean =
+    NotificationManagerCompat.getEnabledListenerPackages(context).contains(ComponentName(context, OgNotificationListener::class.java).packageName)

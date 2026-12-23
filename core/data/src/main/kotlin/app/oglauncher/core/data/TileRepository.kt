@@ -17,6 +17,7 @@ class TileRepository @Inject constructor(
     suspend fun pin(appKey: String) = dao.pin(appKey, TileSize.MEDIUM)
     suspend fun unpin(appKey: String) = dao.unpin(appKey)
     suspend fun resize(appKey: String, size: TileSize) = dao.resize(appKey, size)
+    suspend fun reorder(appKeys: List<String>) = dao.reorder(appKeys)
 
     /** The first Start screen, arranged like a new Lumia. Runs once, so unpinned tiles stay gone. */
     internal suspend fun fillStartOnce(apps: List<AppRow>) {
@@ -29,7 +30,8 @@ class TileRepository @Inject constructor(
         val small = found.filter { it.second == TileSize.SMALL }
         val dropped = small.drop(if (small.size >= 8) 8 else 4).toSet()
         val rows = (found - dropped).mapIndexed { index, (key, size) -> TileRow(key, size, index) }
-        dao.add(rows)
+        val stats = apps.firstOrNull { it.activityName.endsWith(".StatsActivity") && it.packageName == systemApps.ownPackage }
+        dao.add(rows + listOfNotNull(stats?.let { TileRow(it.key, TileSize.MEDIUM, rows.size) }))
         settings.setStartFilled()
     }
 

@@ -37,6 +37,8 @@ android {
     lint {
         abortOnError = true
         checkDependencies = true
+        // This lint version crashes while reading our Compose tests. App code is still fully checked.
+        ignoreTestSources = true
         // Versions are pinned on purpose and upgraded between phases.
         disable += setOf("GradleDependency", "AndroidGradlePluginVersion", "NewerVersionAvailable")
     }
@@ -51,6 +53,7 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.hilt.viewmodel.compose)
+    implementation(libs.androidx.work)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
 

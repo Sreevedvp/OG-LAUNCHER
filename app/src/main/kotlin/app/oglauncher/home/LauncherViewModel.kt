@@ -8,13 +8,14 @@ import app.oglauncher.core.data.SettingsRepository
 import app.oglauncher.core.data.SystemApps
 import app.oglauncher.core.data.SystemRole
 import app.oglauncher.core.data.TileRepository
+import app.oglauncher.core.data.UsageRepository
 import app.oglauncher.core.data.db.AppRow
 import app.oglauncher.core.domain.apps.AppIndex
 import app.oglauncher.core.domain.apps.LetterGroup
-import app.oglauncher.core.domain.tiles.TilePacker
-import app.oglauncher.core.domain.tiles.TilePosition
 import app.oglauncher.core.domain.tiles.TileSize
 import app.oglauncher.home.art.AppArtLoader
+import app.oglauncher.home.live.LiveContent
+import app.oglauncher.home.live.LiveTiles
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
@@ -27,17 +28,16 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-data class StartTile(val app: AppRow, val size: TileSize, val position: TilePosition, val showsDate: Boolean)
+data class StartTile(val app: AppRow, val size: TileSize, val showsDate: Boolean)
 
 data class LauncherState(
     val settings: OgSettings = OgSettings(),
     val apps: List<AppRow> = emptyList(),
     val groups: List<LetterGroup<AppRow>> = emptyList(),
     val tiles: List<StartTile> = emptyList(),
-    val columns: Int = 6,
-    val rows: Int = 0,
     val loaded: Boolean = false,
 ) {
+    val columns: Int get() = if (settings.moreTiles) 6 else 4
     val pinned: Set<String> = tiles.mapTo(HashSet()) { it.app.key }
 }
 
@@ -45,8 +45,10 @@ data class LauncherState(
 class LauncherViewModel @Inject constructor(
     private val appRepository: AppRepository,
     private val tileRepository: TileRepository,
+    private val usageRepository: UsageRepository,
     settingsRepository: SettingsRepository,
     private val systemApps: SystemApps,
+    liveTiles: LiveTiles,
     val art: AppArtLoader,
 ) : ViewModel() {
 
@@ -55,32 +57,31 @@ class LauncherViewModel @Inject constructor(
         tileRepository.tiles,
         settingsRepository.settings,
     ) { apps, tiles, settings ->
-        val columns = if (settings.moreTiles) 6 else 4
         val byKey = apps.associateBy { it.key }
-        val shown = tiles.filter { it.appKey in byKey }
-        val sizes = shown.map { it.size }
-        val positions = TilePacker.pack(sizes, columns)
         val calendar = systemApps.packageFor(SystemRole.CALENDAR)
         LauncherState(
             settings = settings,
             apps = apps,
             groups = AppIndex.group(apps) { it.label },
-            tiles = shown.mapIndexed { index, tile ->
-                val app = byKey.getValue(tile.appKey)
-                StartTile(app, tile.size, positions[index], showsDate = app.packageName == calendar)
+            tiles = tiles.mapNotNull { tile ->
+                byKey[tile.appKey]?.let { StartTile(it, tile.size, showsDate = it.packageName == calendar) }
             },
-            columns = columns,
-            rows = TilePacker.rowCount(sizes, positions),
             loaded = apps.isNotEmpty(),
         )
     }.flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.Eagerly, LauncherState())
 
+    /** Collected only while Start is on screen. */
+    val live: StateFlow<LiveContent> = liveTiles.content.flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(2_000), LiveContent())
+
     init {
         appRepository.start()
     }
 
+    fun refreshUsage() = viewModelScope.launch { usageRepository.refresh() }
     fun pin(app: AppRow) = viewModelScope.launch { tileRepository.pin(app.key) }
     fun unpin(app: AppRow) = viewModelScope.launch { tileRepository.unpin(app.key) }
     fun resize(tile: StartTile) = viewModelScope.launch { tileRepository.resize(tile.app.key, tile.size.next()) }
+    fun reorder(keys: List<String>) = viewModelScope.launch { tileRepository.reorder(keys) }
 }

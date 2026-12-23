@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import app.oglauncher.core.design.MotionSpec
 import app.oglauncher.core.design.Og
+import app.oglauncher.core.design.tileSurface
 import app.oglauncher.core.design.tilt
 import app.oglauncher.core.domain.apps.AppIndex
 
@@ -73,7 +74,7 @@ private fun LetterTile(letter: Char, enabled: Boolean, onClick: () -> Unit) {
         Modifier
             .tilt(enabled)
             .size(Og.wp(99))
-            .background(if (enabled) Og.colors.accent else Og.colors.disabledTile)
+            .then(if (enabled) Modifier.tileSurface(Og.colors.accent) else Modifier.background(Og.colors.disabledTile, Og.shape))
             .clickable(remember { MutableInteractionSource() }, null, enabled = enabled, onClick = onClick),
     ) {
         BasicText(

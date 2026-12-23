@@ -1,11 +1,13 @@
 # Windows Phone style launcher for Android: implementation plan
 
-Status: phase 1 built and tested on the Android 16 emulator. Not yet tried on a real phone. Researched 23 December 2026.
+Status: phase 1 done, plus most of phases 2, 3 and 5 and part of 6, all tested on the Android 16 emulator only. Not yet tried on a real phone. Researched 23 December 2026.
 
 **Decisions made by you:** test phone runs **Android 16**; release goes to the **Play Store**; quality bar is **production grade** for v1.
 
 What that changes:
 
+- **Look (changed 23 December):** close to Windows Phone but clearly our own: soft corners, a light slope on tiles, our own Ember accent. "Soft tiles" off gives plain squares.
+- **OG navigation bar:** optional Back, Start and Search bar that slides up from below on Start and the app list. It cannot replace Android's bar inside other apps: that needs an accessibility service, which section 6 rules out for the Play build.
 - Play release work is part of v1 (new phase 10b), not a later option.
 - Lock mode stays "launcher plus monitor". Accessibility and device owner are out of the Play build.
 - Android 16 (API 36) is the main test target, so the newer `UsageEventsQuery` path is the primary one. Older versions are still tested on emulators.
@@ -557,11 +559,11 @@ What we learned: the block screen must confirm it is visible, and fall back to H
 
 ### Phase 2: Real tile grid
 
-- [ ] Placement rules in `:core:domain`, tests first
-- [ ] Custom Compose layout for small, medium and wide
-- [ ] Save positions and sizes in Room
+- [x] Placement rules in `:core:domain`, tests first
+- [x] Custom Compose layout for small, medium and wide
+- [x] Save order and sizes in Room
 - [x] Pin and unpin from the app list
-- [ ] Edit mode: drag and edge scrolling (select, resize and unpin are done)
+- [x] Edit mode: select, resize, unpin, drag, edge scrolling
 - [ ] Folders: create, open in place, rename, remove
 - [x] 4 and 6 column options
 - [x] Accent picker, light and dark themes
@@ -570,19 +572,19 @@ What we learned: the block screen must confirm it is visible, and fall back to H
 
 **Acceptance**
 - [ ] 40 or more tiles can be arranged, and stay the same after reboot
-- [ ] No overlaps in 10,000 random placement tests
+- [x] No overlaps in 10,000 random placement tests
 - [ ] **Checkpoint: you prefer using this over a plain launcher**
 
 ### Phase 3: Start recording usage
 
 Done now so history builds while the visuals improve.
 
-- [ ] Usage access explanation and Settings link
-- [ ] `UsageReader` with the new API on 35+ and the old one below
-- [ ] Usage tables and import with overlap
-- [ ] Session builder with recorded event samples as tests
-- [ ] Hourly and daily rollups, cleanup of old rows
-- [ ] WorkManager import, and after-boot import
+- [x] Usage access explanation and Settings link
+- [x] `UsageReader` with the new API on 35+ and the old one below
+- [x] Usage tables and repeatable import (visits and unlocks; an open visit is re-read next time instead of overlapping)
+- [x] Session builder with recorded event samples as tests
+- [ ] Rollups and cleanup of old rows (totals are added up from visits for now)
+- [x] WorkManager import every 3 hours, and whenever Start opens
 - [ ] Coverage flag for partial days
 - [ ] Plain debug page showing today's totals
 - [ ] Simple database export to a file you choose
@@ -591,7 +593,7 @@ Done now so history builds while the visuals improve.
 **Acceptance**
 - [ ] Three stopwatch-timed app sessions are each within 2 seconds
 - [ ] The daily total is close to Digital Wellbeing, and any difference is explained
-- [ ] Importing twice changes nothing
+- [x] Importing twice changes nothing
 - [ ] Turning usage access off does not break the launcher
 
 ### Phase 4: Windows Phone motion
@@ -615,11 +617,11 @@ Done now so history builds while the visuals improve.
 
 ### Phase 5: Live tiles
 
-- [ ] Notification listener, permission page, reconnect handling
-- [ ] Counts on tiles, clearing when notifications are dismissed
-- [ ] Flip, peek and cycle faces
-- [ ] Scheduler: one tile at a time, only when Start is visible
-- [ ] Clock and date tile, photo tile (system photo picker), usage tile
+- [x] Notification listener, permission page, reconnect handling
+- [x] Counts on tiles, clearing when notifications are dismissed
+- [ ] Peek (flip and photo cycle are done)
+- [x] Scheduler: one tile at a time, only when Start is visible
+- [x] Clock and next alarm, date, battery, photo, music and screen time tiles (music not tested with a real player yet)
 - [ ] Per-tile live switch and a global "hide message text" option
 - [ ] Store notification counts only
 - [ ] Tests: ongoing and grouped notifications not double-counted, hidden content, rapid updates
@@ -631,7 +633,7 @@ Done now so history builds while the visuals improve.
 
 ### Phase 6: Stats dashboard
 
-- [ ] Today, week and month pages
+- [ ] Month page (today and week are done)
 - [ ] App and category pages
 - [ ] Category assignment, starting from Android's own app category
 - [ ] Unlocks, wakes, longest session, notifications, comparisons

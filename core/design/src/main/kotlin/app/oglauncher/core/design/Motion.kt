@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -44,10 +45,15 @@ object MotionSpec {
 
     const val SWIVEL_ANGLE = 45f
     const val MOVE_MS = 250
+
+    const val FLIP_MS = 850
+    const val PHOTO_MS = 6_000
 }
 
 /** Leans the element towards the finger. Never takes the touch, so taps and scrolling still work. */
-fun Modifier.tilt(enabled: Boolean = true): Modifier = if (!enabled) this else composed {
+fun Modifier.tilt(enabled: Boolean = true): Modifier = composed {
+    // Stays attached when switched off: removing it would cut short a gesture already under way.
+    val isEnabled by rememberUpdatedState(enabled)
     val scope = rememberCoroutineScope()
     val amount = remember { Animatable(0f) }
     var touch by remember { mutableStateOf(Offset.Zero) }
@@ -58,6 +64,7 @@ fun Modifier.tilt(enabled: Boolean = true): Modifier = if (!enabled) this else c
                 (p.x / size.width * 2 - 1).coerceIn(-1f, 1f),
                 (p.y / size.height * 2 - 1).coerceIn(-1f, 1f),
             )
+            if (!isEnabled) return@awaitEachGesture
             touch = toUnit(down.position)
             scope.launch { amount.snapTo(1f) }
             var scrolled = false
@@ -76,7 +83,7 @@ fun Modifier.tilt(enabled: Boolean = true): Modifier = if (!enabled) this else c
             }
         }
     }.graphicsLayer {
-        val strength = amount.value
+        val strength = if (isEnabled) amount.value else 0f
         if (strength == 0f) return@graphicsLayer
         val reach = (abs(touch.x) + abs(touch.y)).coerceAtMost(1f)
         val total = (abs(touch.x) + abs(touch.y)).coerceAtLeast(0.001f)
