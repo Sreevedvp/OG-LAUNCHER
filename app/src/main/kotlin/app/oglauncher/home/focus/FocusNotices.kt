@@ -19,14 +19,17 @@ import app.oglauncher.core.domain.limits.LimitStage
 import app.oglauncher.core.domain.limits.LimitStatus
 import app.oglauncher.core.domain.usage.UsageSummary
 import app.oglauncher.home.R
+import app.oglauncher.home.stats.StatsActivity
 
 /** Everything Focus says outside the app. */
 object FocusNotices {
     const val WATCHING_ID = 1
     private const val FINISHED_ID = 2
+    private const val WEEKLY_ID = 3
     private const val LIMIT_ID = 100
     private const val QUIET = "watching"
     private const val ALERTS = "alerts"
+    private const val WEEKLY = "weekly"
 
     fun allowed(context: Context): Boolean =
         Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
@@ -67,6 +70,21 @@ object FocusNotices {
         post(context, LIMIT_ID + (status.rule.id % 1000).toInt(), alert(context, title, text))
     }
 
+    fun weekly(context: Context, title: String, lines: List<String>) {
+        channels(context)
+        post(
+            context, WEEKLY_ID,
+            NotificationCompat.Builder(context, WEEKLY)
+                .setSmallIcon(DesignR.drawable.ic_og_mark)
+                .setContentTitle(title)
+                .setContentText(lines.first())
+                .setStyle(NotificationCompat.BigTextStyle().bigText(lines.joinToString("\n")))
+                .setContentIntent(PendingIntent.getActivity(context, WEEKLY_ID, StatsActivity.weekIntent(context), PendingIntent.FLAG_IMMUTABLE))
+                .setAutoCancel(true)
+                .build(),
+        )
+    }
+
     private fun alert(context: Context, title: String, text: String): Notification {
         channels(context)
         return NotificationCompat.Builder(context, ALERTS)
@@ -96,6 +114,7 @@ object FocusNotices {
         listOf(
             NotificationChannel(QUIET, context.getString(R.string.channel_watching), NotificationManager.IMPORTANCE_LOW),
             NotificationChannel(ALERTS, context.getString(R.string.channel_alerts), NotificationManager.IMPORTANCE_HIGH),
+            NotificationChannel(WEEKLY, context.getString(R.string.channel_weekly), NotificationManager.IMPORTANCE_DEFAULT),
         ),
     )
 }

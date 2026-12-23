@@ -1,0 +1,9 @@
+# name | now | last sent for the week of | week to send, or empty. 2026-12-21 is a Monday
+Monday morning, first ever|2026-12-21T09:00||2026-12-21
+Monday too early|2026-12-21T08:59||
+Monday late evening|2026-12-21T21:00||
+already sent|2026-12-21T15:00|2026-12-21|
+sent last week|2026-12-21T12:00|2026-12-14|2026-12-21
+phone was off on Monday|2026-12-22T10:00|2026-12-14|2026-12-21
+Wednesday is too late|2026-12-23T10:00|2026-12-14|
+clock was set back|2026-12-14T10:00|2026-12-21|

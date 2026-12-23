@@ -1,5 +1,6 @@
 package app.oglauncher.home.stats
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -50,6 +51,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.oglauncher.core.data.AppRepository
+import app.oglauncher.core.data.LockRepository
 import app.oglauncher.core.data.OgSettings
 import app.oglauncher.core.data.SettingsRepository
 import app.oglauncher.core.data.UsageRepository
@@ -58,11 +60,16 @@ import app.oglauncher.core.design.Accent
 import app.oglauncher.core.design.Og
 import app.oglauncher.core.design.OgTheme
 import app.oglauncher.core.design.TileStyle
-import app.oglauncher.core.design.tileSurface
+import app.oglauncher.core.design.OnBlock
+import app.oglauncher.core.design.block
 import app.oglauncher.core.design.tilt
 import app.oglauncher.core.domain.usage.AppUsage
 import app.oglauncher.core.domain.usage.DayUsage
 import app.oglauncher.core.domain.usage.UsageSummary
+import app.oglauncher.core.domain.lock.LockSummary
+import app.oglauncher.core.domain.week.LockRecord
+import app.oglauncher.core.domain.week.WeekReview
+import app.oglauncher.core.domain.week.recordedSince
 import app.oglauncher.home.R
 import app.oglauncher.home.art.AppArtLoader
 import app.oglauncher.home.art.AppSymbol
@@ -87,12 +94,16 @@ data class StatsState(
     val days: List<DayUsage> = emptyList(),
     val apps: Map<String, AppRow> = emptyMap(),
     val recordingSince: LocalDate? = null,
+    val review: WeekReview? = null,
+    val locks: List<LockRecord> = emptyList(),
+    val focus: LockSummary = LockSummary(0, 0, 0),
 )
 
 @HiltViewModel
 class StatsViewModel @Inject constructor(
     private val usage: UsageRepository,
     apps: AppRepository,
+    locks: LockRepository,
     settings: SettingsRepository,
     val art: AppArtLoader,
 ) : ViewModel() {
@@ -100,11 +111,13 @@ class StatsViewModel @Inject constructor(
     private val today = LocalDate.now()
 
     val state = combine(
-        settings.settings, allowed, usage.days(today.minusDays(6), today), apps.installed, usage.firstRecordedAt,
-    ) { options, access, days, installed, since ->
+        settings.settings, allowed, usage.days(today.minusDays(14), today), apps.installed,
+        combine(usage.firstRecordedAt, locks.past, locks.summary, ::Triple),
+    ) { options, access, days, installed, (first, past, focus) ->
+        val since = first?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate() }
         StatsState(
-            options, access, days, installed.associateBy { it.packageName },
-            since?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate() },
+            options, access, days.takeLast(7), installed.associateBy { it.packageName }, since,
+            WeekReview.of(days.recordedSince(since), past, today), past, focus,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), StatsState())
 
@@ -121,6 +134,7 @@ class StatsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        val startPage = if (intent.getBooleanExtra(WEEK, false)) 1 else 0
         setContent {
             val state by viewModel.state.collectAsStateWithLifecycle()
             LifecycleResumeEffect(Unit) {
@@ -132,14 +146,20 @@ class StatsActivity : ComponentActivity() {
                 isAppearanceLightNavigationBars = state.settings.lightTheme
             }
             CompositionLocalProvider(LocalAppArt provides viewModel.art) {
-                OgTheme(Accent.named(state.settings.accent), state.settings.lightTheme, state.settings.softTiles, TileStyle.named(state.settings.tileStyle)) { StatsScreen(state) }
+                OgTheme(Accent.named(state.settings.accent), state.settings.lightTheme, state.settings.softTiles, TileStyle.named(state.settings.tileStyle)) { StatsScreen(state, startPage) }
             }
         }
+    }
+
+    companion object {
+        private const val WEEK = "week"
+        fun weekIntent(context: Context): Intent =
+            Intent(context, StatsActivity::class.java).putExtra(WEEK, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
     }
 }
 
 @Composable
-private fun StatsScreen(state: StatsState) {
+private fun StatsScreen(state: StatsState, startPage: Int) {
     Column(Modifier.fillMaxSize().background(Og.colors.background).statusBarsPadding()) {
         BasicText(
             stringResource(R.string.stats_header),
@@ -147,18 +167,24 @@ private fun StatsScreen(state: StatsState) {
             style = Og.text(20f, FontWeight.SemiBold),
         )
         if (!state.allowed) return@Column Permission()
-        val pager = rememberPagerState { 2 }
+        val pager = rememberPagerState(startPage) { 3 }
         val scope = rememberCoroutineScope()
         Row(Modifier.padding(start = Og.wp(22)), Arrangement.spacedBy(Og.wp(22))) {
-            listOf(R.string.today, R.string.week).forEachIndexed { page, name ->
+            listOf(R.string.today, R.string.week, R.string.lock_page).forEachIndexed { page, name ->
                 BasicText(
                     stringResource(name),
                     Modifier.clickable(remember { MutableInteractionSource() }, null) { scope.launch { pager.animateScrollToPage(page) } },
-                    style = Og.text(56f, FontWeight.Light, if (pager.currentPage == page) Og.colors.foreground else Og.colors.disabledText),
+                    style = Og.text(54f, FontWeight.Light, if (pager.currentPage == page) Og.colors.foreground else Og.colors.disabledText),
                 )
             }
         }
-        HorizontalPager(pager, Modifier.fillMaxSize()) { page -> if (page == 0) Today(state) else Week(state) }
+        HorizontalPager(pager, Modifier.fillMaxSize()) { page ->
+            when (page) {
+                0 -> Today(state)
+                1 -> Week(state)
+                else -> LockStats(state)
+            }
+        }
     }
 }
 
@@ -196,6 +222,7 @@ private fun Today(state: StatsState) {
                 listOf("0", "6", "12", "18", "24").forEach { BasicText(it, style = Og.text(16f, color = Og.colors.subtle)) }
             }
         }
+        item { FocusToday(state) }
         items(day.apps, key = { it.packageName }) { AppLine(it, state.apps[it.packageName], most) }
     }
 }
@@ -203,7 +230,7 @@ private fun Today(state: StatsState) {
 @Composable
 private fun Week(state: StatsState) {
     // Days before recording began are unknown, not zero, so they stay out of the average.
-    val known = state.days.filter { it.millis > 0 || state.recordingSince?.let { since -> !it.date.isBefore(since) } == true }
+    val known = state.days.recordedSince(state.recordingSince)
     val average = if (known.isEmpty()) 0 else known.sumOf { it.millis } / known.size
     val totals = known.flatMap { it.apps }.groupBy { it.packageName }.map { (name, list) ->
         AppUsage(name, list.sumOf { it.millis }, list.sumOf { it.opens }, list.maxOf { it.longest })
@@ -226,12 +253,13 @@ private fun Week(state: StatsState) {
                 }
             }
         }
+        item { WeeklyAlerts(state) }
         items(totals, key = { it.packageName }) { AppLine(it, state.apps[it.packageName], totals.first().millis) }
     }
 }
 
 @Composable
-private fun Bars(values: List<Long>, modifier: Modifier, description: String) {
+fun Bars(values: List<Long>, modifier: Modifier, description: String) {
     val top = values.maxOrNull()?.coerceAtLeast(1) ?: 1
     Row(modifier.clearAndSetSemantics { contentDescription = description }, Arrangement.spacedBy(Og.wp(if (values.size > 10) 4 else 12)), Alignment.Bottom) {
         values.forEach { value ->
@@ -249,7 +277,7 @@ private fun Bars(values: List<Long>, modifier: Modifier, description: String) {
 private fun AppLine(usage: AppUsage, app: AppRow?, most: Long) {
     Row(Modifier.fillMaxWidth().padding(bottom = Og.wp(14)), verticalAlignment = Alignment.CenterVertically) {
         val art = app?.let { rememberAppArt(it) }
-        Box(Modifier.size(Og.wp(52)).tileSurface()) { AppSymbol(art, Og.wp(32)) }
+        OnBlock { Box(Modifier.size(Og.wp(52)).block(art?.block)) { AppSymbol(art, Og.wp(32)) } }
         Column(Modifier.padding(start = Og.wp(16)).weight(1f)) {
             Row {
                 BasicText(app?.label ?: usage.packageName, Modifier.weight(1f), style = Og.text(24f), maxLines = 1, overflow = TextOverflow.Ellipsis)

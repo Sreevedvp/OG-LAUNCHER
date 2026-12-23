@@ -8,6 +8,8 @@ The rules of OG Launcher are checked against the files in this folder. To add a 
 | `limits.csv` | when a limit warns, is reached, or is put off | `LimitEngineTest` |
 | `guard.csv` | which app may stay on screen during a lock, limit or call | `GuardTest` |
 | `streaks.csv` | focus streaks and totals | `LockHistoryTest` |
+| `weekly.csv` | which weekly alerts a week of use produces | `WeekReviewTest` |
+| `weekly_due.csv` | when the weekly review is sent | `WeekReviewTest` |
 | `app_names.csv` | the letter and search behaviour for real app names | `AppNamesTest` |
 | `usage/*.csv` | raw phone events, and the visits they must produce | `UsageScenariosTest` |
 

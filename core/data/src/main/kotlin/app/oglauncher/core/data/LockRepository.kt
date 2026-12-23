@@ -10,6 +10,7 @@ import app.oglauncher.core.domain.lock.LockResult
 import app.oglauncher.core.domain.lock.LockSummary
 import app.oglauncher.core.domain.lock.LockTimer
 import app.oglauncher.core.domain.lock.PastLock
+import app.oglauncher.core.domain.week.LockRecord
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -40,6 +41,13 @@ class LockRepository @Inject constructor(private val dao: LockDao, private val c
                 RunningLock(lock.id, lock.durationMs, it, lock.exitAsked?.toClocks(), lock.attempts, apps)
             }
         }
+    }
+
+    /** Every lock that is over, newest first. */
+    val past: Flow<List<LockRecord>> = dao.observePast().map { rows ->
+        val zone = ZoneId.systemDefault()
+        fun Long.local() = Instant.ofEpochMilli(this).atZone(zone).toLocalDateTime()
+        rows.map { LockRecord(it.startedAt.local(), (it.endedAt ?: it.startedAt).local().toLocalDate(), (it.durationMs / 60_000).toInt(), it.completed, it.attempts) }
     }
 
     val summary: Flow<LockSummary> = dao.observePast().map { rows ->

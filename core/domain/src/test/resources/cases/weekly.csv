@@ -1,0 +1,19 @@
+# name | days this week x minutes a day | days before x minutes | unlocks now, before | minutes after 11 PM each night | locks done, ended early | expected alerts
+nothing recorded|0x0|0x0|0,0|0|0,0|
+too few days to say anything|2x300|7x60|50,10|60|0,0|
+first week has nothing to compare with|7x300|0x0|80,0|0|0,0|
+two days before are not enough|7x300|2x60|80,10|0|0,0|
+a quiet week|7x120|7x120|40,40|0|3,0|
+up by a little stays quiet|7x130|7x120|40,40|0|0,0|
+up by a lot, app named too|7x180|7x120|40,40|0|0,0|time:50,app:60
+exactly fifteen percent|7x69|7x60|40,40|0|0,0|time:15
+down is good news|7x60|7x120|40,40|0|0,0|time:-50
+tiny numbers mean nothing|7x9|7x3|5,5|0|0,0|
+fewer days are averaged fairly|3x120|7x120|40,40|0|0,0|
+more unlocks|7x120|7x120|60,40|0|0,0|unlocks:60
+a few more unlocks|7x120|7x120|49,40|0|0,0|
+late nights|7x120|7x120|40,40|25|0,0|night:25
+late nights without a week before|4x120|0x0|40,0|25|0,0|night:25
+one lock given up|7x120|7x120|40,40|0|0,1|
+two locks given up|7x120|7x120|40,40|0|1,2|locks:2
+two given up among many finished|7x120|7x120|40,40|0|9,2|

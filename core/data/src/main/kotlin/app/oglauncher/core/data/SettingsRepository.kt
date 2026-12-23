@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import java.time.LocalDate
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -24,6 +25,7 @@ data class OgSettings(
     val hideMessageText: Boolean = false,
     val ownNavBar: Boolean = false,
     val island: Boolean = true,
+    val weeklyReview: Boolean = true,
     val photos: Set<String> = emptySet(),
 )
 
@@ -39,6 +41,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
             hideMessageText = it[HIDE_TEXT] ?: false,
             ownNavBar = it[OWN_NAV_BAR] ?: false,
             island = it[ISLAND] ?: true,
+            weeklyReview = it[WEEKLY] ?: true,
             photos = it[PHOTOS] ?: emptySet(),
         )
     }
@@ -53,6 +56,11 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
     suspend fun setOwnNavBar(own: Boolean) = put { it[OWN_NAV_BAR] = own }
     suspend fun setIsland(on: Boolean) = put { it[ISLAND] = on }
     suspend fun setPhotos(uris: Set<String>) = put { it[PHOTOS] = uris }
+    suspend fun setWeeklyReview(on: Boolean) = put { it[WEEKLY] = on }
+
+    /** The Monday of the last weekly review that was sent. */
+    suspend fun weeklySent(): LocalDate? = store.data.first()[WEEKLY_SENT]?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    suspend fun setWeeklySent(monday: LocalDate) = put { it[WEEKLY_SENT] = monday.toString() }
 
     internal suspend fun startWasFilled(): Boolean = store.data.first()[START_FILLED] ?: false
     internal suspend fun setStartFilled() = put { it[START_FILLED] = true }
@@ -76,5 +84,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         val START_FILLED = booleanPreferencesKey("start_filled")
         val HERO_PLACED = booleanPreferencesKey("hero_placed")
         val TILE_STYLE = stringPreferencesKey("tile_style")
+        val WEEKLY = booleanPreferencesKey("weekly_review")
+        val WEEKLY_SENT = stringPreferencesKey("weekly_sent")
     }
 }

@@ -7,6 +7,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import app.oglauncher.core.data.UsageRepository
+import app.oglauncher.home.stats.WeeklySender
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -19,11 +20,14 @@ class UsageWorker(context: Context, parameters: WorkerParameters) : CoroutineWor
     @InstallIn(SingletonComponent::class)
     interface Dependencies {
         fun usage(): UsageRepository
+        fun weekly(): WeeklySender
     }
 
     override suspend fun doWork(): Result {
         // Without permission there is nothing to retry; the next run checks again.
-        EntryPointAccessors.fromApplication<Dependencies>(applicationContext).usage().refresh()
+        val needs = EntryPointAccessors.fromApplication<Dependencies>(applicationContext)
+        needs.usage().refresh()
+        needs.weekly().sendIfDue(applicationContext)
         return Result.success()
     }
 

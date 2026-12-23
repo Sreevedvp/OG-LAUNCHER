@@ -636,6 +636,8 @@ Done now so history builds while the visuals improve.
 
 ### Phase 6: Stats dashboard
 
+- [x] Lock page in Tally: focus time by day, streak, past locks, tries stopped
+- [x] Weekly alerts in Tally, and a Monday review notification (rules tested; the notification still has to be seen on a phone with 3 or more recorded days)
 - [ ] Month page (today and week are done)
 - [ ] App and category pages
 - [ ] Category assignment, starting from Android's own app category
