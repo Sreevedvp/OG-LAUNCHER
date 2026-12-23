@@ -23,6 +23,8 @@ data class TileRow(
     @PrimaryKey val appKey: String,
     val size: TileSize,
     val position: Int,
+    /** Key of the folder this tile is in, or null on Start itself. */
+    val folder: String? = null,
 )
 
 /** One uninterrupted visit to an app. Times are UTC milliseconds. */
@@ -35,3 +37,12 @@ data class UnlockRow(@PrimaryKey val at: Long)
 /** Remembers how far usage has been imported. */
 @Entity(tableName = "ingest_state")
 data class IngestState(@PrimaryKey val source: String, val resumeFrom: Long, val firstRunAt: Long)
+
+/** A folder also has a row in `tile`, under the same key, which gives its place and size. */
+@Entity(tableName = "folder")
+data class FolderRow(@PrimaryKey val key: String, val name: String) {
+    companion object {
+        const val PREFIX = "folder:"
+        fun isKey(key: String) = key.startsWith(PREFIX)
+    }
+}

@@ -82,11 +82,11 @@ fun LockStats(state: StatsState) {
 }
 
 @Composable
-private fun Facts(vararg facts: Pair<String, Int>) {
+fun Facts(vararg facts: Pair<String, Int>) {
     Row(Modifier.fillMaxWidth().padding(bottom = Og.wp(12)), Arrangement.spacedBy(Og.wp(12))) {
         facts.forEach { (value, label) ->
             Column(Modifier.weight(1f).tileSurface().padding(Og.wp(14), Og.wp(12))) {
-                BasicText(value, style = Og.text(32f, FontWeight.Light, Og.colors.symbol(null)), maxLines = 1)
+                BasicText(value, style = Og.text(30f, FontWeight.Light, Og.colors.symbol(null)), maxLines = 1, softWrap = false)
                 BasicText(stringResource(label), style = Og.text(16f, color = Og.colors.onTileSubtle), maxLines = 1)
             }
         }

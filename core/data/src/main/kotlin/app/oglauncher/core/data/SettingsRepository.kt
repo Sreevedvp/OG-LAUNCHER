@@ -27,6 +27,8 @@ data class OgSettings(
     val ownNavBar: Boolean = false,
     val island: Boolean = true,
     val weeklyReview: Boolean = true,
+    /** While locked, the phone is a music player. */
+    val lockPlayer: Boolean = false,
     /** Months of history to keep. Zero keeps everything. */
     val keepMonths: Int = 0,
     val photos: Set<String> = emptySet(),
@@ -45,6 +47,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
             ownNavBar = it[OWN_NAV_BAR] ?: false,
             island = it[ISLAND] ?: true,
             weeklyReview = it[WEEKLY] ?: true,
+            lockPlayer = it[LOCK_PLAYER] ?: false,
             keepMonths = it[KEEP_MONTHS] ?: 0,
             photos = it[PHOTOS] ?: emptySet(),
         )
@@ -62,6 +65,20 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
     suspend fun setPhotos(uris: Set<String>) = put { it[PHOTOS] = uris }
     suspend fun setWeeklyReview(on: Boolean) = put { it[WEEKLY] = on }
     suspend fun setKeepMonths(months: Int) = put { it[KEEP_MONTHS] = months }
+    suspend fun setLockPlayer(on: Boolean) = put { it[LOCK_PLAYER] = on }
+
+    /** Choices that make sense on another phone. Photos stay behind: their permission does not travel. */
+    internal suspend fun portable(): Map<String, String> = store.data.first().let { all -> portable.mapNotNull { key -> all[key]?.let { key.name to it.toString() } }.toMap() }
+
+    internal suspend fun restore(values: Map<String, String>) = put { all ->
+        values[ACCENT.name]?.let { all[ACCENT] = it }
+        values[TILE_STYLE.name]?.let { all[TILE_STYLE] = it }
+        values[KEEP_MONTHS.name]?.toIntOrNull()?.let { all[KEEP_MONTHS] = it }
+        switches.forEach { key -> values[key.name]?.toBooleanStrictOrNull()?.let { all[key] = it } }
+        // The restored tiles are the ones to keep.
+        all[START_FILLED] = true
+        all[HERO_PLACED] = true
+    }
 
     /** The Monday of the last weekly review that was sent. */
     suspend fun weeklySent(): LocalDate? = store.data.first()[WEEKLY_SENT]?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
@@ -96,6 +113,9 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         private val TILE_STYLE = stringPreferencesKey("tile_style")
         private val WEEKLY = booleanPreferencesKey("weekly_review")
         private val KEEP_MONTHS = intPreferencesKey("keep_months")
+        private val LOCK_PLAYER = booleanPreferencesKey("lock_player")
+        private val switches = listOf(LIGHT, MORE_TILES, SOFT_TILES, LIVE_TILES, HIDE_TEXT, OWN_NAV_BAR, ISLAND, WEEKLY, LOCK_PLAYER)
+        private val portable: List<Preferences.Key<*>> = switches + listOf(ACCENT, TILE_STYLE, KEEP_MONTHS)
         private val WEEKLY_SENT = stringPreferencesKey("weekly_sent")
     }
 }

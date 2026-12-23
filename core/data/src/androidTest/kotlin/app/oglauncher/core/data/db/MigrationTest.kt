@@ -31,7 +31,7 @@ class MigrationTest {
             fillLauncher()
             close()
         }
-        helper.runMigrationsAndValidate(3).run {
+        helper.runMigrationsAndValidate(4).run {
             checkLauncher()
             close()
         }
@@ -46,12 +46,25 @@ class MigrationTest {
             execSQL("INSERT INTO ingest_state VALUES ('usage', 61000, 5)")
             close()
         }
-        helper.runMigrationsAndValidate(3).run {
+        helper.runMigrationsAndValidate(4).run {
             checkLauncher()
             assertEquals(60_000L, number("SELECT SUM(endAt - startAt) FROM usage_session"))
             assertEquals(1L, number("SELECT COUNT(*) FROM `unlock`"))
             assertEquals(61_000L, number("SELECT resumeFrom FROM ingest_state"))
             assertEquals(0L, number("SELECT COUNT(*) FROM lock_session"))
+            close()
+        }
+    }
+
+    @Test
+    fun fromVersionThree() = runBlocking {
+        helper.createDatabase(3).run {
+            fillLauncher()
+            close()
+        }
+        helper.runMigrationsAndValidate(4).run {
+            checkLauncher()
+            assertEquals(1L, number("SELECT COUNT(*) FROM tile WHERE folder IS NULL"))
             close()
         }
     }

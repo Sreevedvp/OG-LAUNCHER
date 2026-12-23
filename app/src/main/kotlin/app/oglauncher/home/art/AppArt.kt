@@ -77,7 +77,7 @@ class AppArtLoader @Inject constructor(
         cache.evictAll()
     }
 
-    suspend fun load(app: AppRow): AppArt? = cached(app) ?: withContext(Dispatchers.Default) {
+    suspend fun load(app: AppRow): AppArt? = if (app.packageName.isEmpty()) null else cached(app) ?: withContext(Dispatchers.Default) {
         runCatching { create(app) }.getOrNull()?.also { cache.put(cacheKey(app), it) }
     }
 

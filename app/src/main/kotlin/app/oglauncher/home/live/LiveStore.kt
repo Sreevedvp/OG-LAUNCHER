@@ -10,6 +10,7 @@ import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import androidx.compose.ui.graphics.ImageBitmap
@@ -34,6 +35,17 @@ data class Notice(
 )
 data class NowPlaying(val packageName: String, val title: String, val artist: String, val cover: ImageBitmap?)
 
+/** What the music app reports, playing or paused. [positionMs] was true at [at], in elapsed time. */
+data class Track(
+    val packageName: String,
+    val title: String,
+    val artist: String,
+    val isPlaying: Boolean,
+    val positionMs: Long,
+    val lengthMs: Long,
+    val at: Long,
+)
+
 /** Notification text lives only here, in memory. It is never written to disk. */
 @Singleton
 class LiveStore @Inject constructor() {
@@ -41,6 +53,8 @@ class LiveStore @Inject constructor() {
     private val _playing = MutableStateFlow<NowPlaying?>(null)
     private val _notices = MutableStateFlow<List<Notice>>(emptyList())
     private val _connected = MutableStateFlow(false)
+    private val _track = MutableStateFlow<Track?>(null)
+    val track: StateFlow<Track?> = _track
     val news: StateFlow<Map<String, AppNews>> = _news
     val playing: StateFlow<NowPlaying?> = _playing
     val notices: StateFlow<List<Notice>> = _notices
@@ -88,7 +102,12 @@ class LiveStore @Inject constructor() {
         _playing.value = value
     }
 
+    internal fun follow(value: Track?) {
+        _track.value = value
+    }
+
     internal fun clear() {
+        _track.value = null
         _news.value = emptyMap()
         _notices.value = emptyList()
         _connected.value = false
@@ -113,7 +132,10 @@ class OgNotificationListener : NotificationListenerService() {
     private val playback = object : MediaController.Callback() {
         override fun onMetadataChanged(metadata: MediaMetadata?) = publish()
         override fun onPlaybackStateChanged(state: PlaybackState?) = publish()
-        override fun onSessionDestroyed() = store.play(null)
+        override fun onSessionDestroyed() {
+            store.play(null)
+            store.follow(null)
+        }
     }
 
     override fun onListenerConnected() {
@@ -142,6 +164,16 @@ class OgNotificationListener : NotificationListenerService() {
         runCatching { store.show(activeNotifications) }
     }
 
+    private fun track(from: MediaController, data: MediaMetadata) = Track(
+        packageName = from.packageName,
+        title = data.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty(),
+        artist = data.getString(MediaMetadata.METADATA_KEY_ARTIST).orEmpty(),
+        isPlaying = from.playbackState?.state == PlaybackState.STATE_PLAYING,
+        positionMs = from.playbackState?.position ?: 0,
+        lengthMs = data.getLong(MediaMetadata.METADATA_KEY_DURATION),
+        at = from.playbackState?.lastPositionUpdateTime?.takeIf { it > 0 } ?: SystemClock.elapsedRealtime(),
+    )
+
     private fun follow(active: List<MediaController>) {
         controller?.unregisterCallback(playback)
         controller = active.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING } ?: active.firstOrNull()
@@ -152,6 +184,7 @@ class OgNotificationListener : NotificationListenerService() {
     private fun publish() {
         val current = controller
         val data = current?.metadata
+        store.follow(if (current != null && data != null) track(current, data) else null)
         if (current?.playbackState?.state != PlaybackState.STATE_PLAYING || data == null) return store.play(null)
         val cover: Bitmap? = data.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: data.getBitmap(MediaMetadata.METADATA_KEY_ART)
         store.play(

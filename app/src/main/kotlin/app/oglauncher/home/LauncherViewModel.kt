@@ -14,6 +14,7 @@ import app.oglauncher.core.data.SystemRole
 import app.oglauncher.core.data.TileRepository
 import app.oglauncher.core.data.UsageRepository
 import app.oglauncher.core.data.db.AppRow
+import app.oglauncher.core.data.db.FolderRow
 import app.oglauncher.core.domain.apps.AppIndex
 import app.oglauncher.core.domain.apps.LetterGroup
 import app.oglauncher.core.domain.tiles.TileSize
@@ -37,7 +38,10 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-data class StartTile(val app: AppRow, val size: TileSize, val showsDate: Boolean)
+/** A folder is a tile too: [app] then carries its key and name, and [inside] its apps. */
+data class StartTile(val app: AppRow, val size: TileSize, val showsDate: Boolean, val inside: List<AppRow> = emptyList()) {
+    val isFolder: Boolean get() = FolderRow.isKey(app.key)
+}
 
 data class LauncherState(
     val settings: OgSettings = OgSettings(),
@@ -47,7 +51,7 @@ data class LauncherState(
     val loaded: Boolean = false,
 ) {
     val columns: Int get() = if (settings.moreTiles) 6 else 4
-    val pinned: Set<String> = tiles.mapTo(HashSet()) { it.app.key }
+    val pinned: Set<String> = tiles.flatMapTo(HashSet()) { tile -> tile.inside.map { it.key } + tile.app.key }
 }
 
 @HiltViewModel
@@ -67,16 +71,22 @@ class LauncherViewModel @Inject constructor(
 
     val state: StateFlow<LauncherState> = combine(
         appRepository.installed.distinctUntilChanged().onEach { art.refresh() },
-        tileRepository.tiles,
+        combine(tileRepository.tiles, tileRepository.folders, ::Pair),
         settingsRepository.settings,
-    ) { apps, tiles, settings ->
+    ) { apps, (rows, folders), settings ->
         val byKey = apps.associateBy { it.key }
         val calendar = systemApps.packageFor(SystemRole.CALENDAR)
         LauncherState(
             settings = settings,
             apps = apps,
             groups = AppIndex.group(apps) { it.label },
-            tiles = tiles.mapNotNull { tile ->
+            tiles = rows.filter { it.folder == null }.mapNotNull { tile ->
+                folders.firstOrNull { it.key == tile.appKey }?.let { folder ->
+                    val inside = rows.filter { it.folder == folder.key }.mapNotNull { byKey[it.appKey] }
+                    // With every app in it uninstalled there is nothing to show.
+                    if (inside.isEmpty()) return@mapNotNull null
+                    return@mapNotNull StartTile(AppRow(folder.key, "", "", folder.name, false, 0), tile.size, false, inside)
+                }
                 byKey[tile.appKey]?.let { StartTile(it, tile.size, showsDate = it.packageName == calendar) }
             },
             loaded = apps.isNotEmpty(),
@@ -92,6 +102,7 @@ class LauncherViewModel @Inject constructor(
 
     /** Shown on the locked Start besides the chosen apps. */
     val essentials: Set<String> by lazy { setOfNotNull(systemApps.packageFor(SystemRole.PHONE), systemApps.packageFor(SystemRole.CLOCK)) }
+    val musicApp: String? by lazy { systemApps.packageFor(SystemRole.MUSIC) }
 
     /** Brings the guard back if the phone stopped it. */
     fun guard() = viewModelScope.launch {
@@ -112,4 +123,8 @@ class LauncherViewModel @Inject constructor(
     fun unpin(app: AppRow) = viewModelScope.launch { tileRepository.unpin(app.key) }
     fun resize(tile: StartTile) = viewModelScope.launch { tileRepository.resize(tile.app.key, tile.size.next(allowHero = tile.app.activityName == StatsActivity::class.java.name)) }
     fun reorder(keys: List<String>) = viewModelScope.launch { tileRepository.reorder(keys) }
+    fun createFolder(name: String, first: String) = viewModelScope.launch { tileRepository.createFolder(name, first) }
+    fun renameFolder(folder: String, name: String) = viewModelScope.launch { tileRepository.rename(folder, name) }
+    fun putInFolder(app: AppRow, folder: String) = viewModelScope.launch { tileRepository.putInFolder(app.key, folder) }
+    fun takeOut(app: AppRow, folder: String) = viewModelScope.launch { tileRepository.takeOut(app.key, folder) }
 }

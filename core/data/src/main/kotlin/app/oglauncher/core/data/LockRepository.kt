@@ -18,6 +18,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 data class RunningLock(
@@ -100,6 +101,7 @@ class LockRepository @Inject constructor(private val dao: LockDao, private val c
     }
 
     suspend fun countAttempt(id: Long) = dao.countAttempt(id)
+    suspend fun isRunning(): Boolean = running.first() != null
 
     private suspend fun change(edit: (LockRow) -> LockRow) {
         dao.running()?.let { dao.save(edit(it)) }

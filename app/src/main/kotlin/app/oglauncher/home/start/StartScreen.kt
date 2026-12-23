@@ -118,6 +118,8 @@ fun StartScreen(
     onUnpin: (AppRow) -> Unit,
     onResize: (StartTile) -> Unit,
     onReorder: (List<String>) -> Unit,
+    /** Asks which folder a tile should go into. */
+    onFolder: (StartTile) -> Unit,
     modifier: Modifier = Modifier,
     /** Comes after the last tile. */
     footer: @Composable () -> Unit,
@@ -171,7 +173,7 @@ fun StartScreen(
                         turnstile = turnstile,
                         firstVisibleRow = { (scroll.value / stepPx).toInt() },
                         back = live.backFor(tile.app)?.takeIf { tile.size == TileSize.MEDIUM || tile.size == TileSize.WIDE },
-                        count = live.counts[tile.app.packageName] ?: 0,
+                        count = if (tile.isFolder) tile.inside.distinctBy { it.packageName }.sumOf { live.counts[it.packageName] ?: 0 } else live.counts[tile.app.packageName] ?: 0,
                         isTurned = tile.app.key in turned,
                         running = active,
                         onClick = {
@@ -208,6 +210,7 @@ fun StartScreen(
                             onUnpin(tile.app)
                         },
                         onResize = { onResize(tile) },
+                        onFolder = if (tile.isFolder) null else ({ onFolder(tile) }),
                     )
                 }
             }
@@ -258,9 +261,10 @@ private fun Tile(
     onDrop: () -> Unit,
     onUnpin: () -> Unit,
     onResize: () -> Unit,
+    onFolder: (() -> Unit)?,
 ) {
     val art = rememberAppArt(tile.app)
-    val blockColor = if (tile.size == TileSize.HERO) BlockColors.Indigo else art?.block
+    val blockColor = if (tile.size == TileSize.HERO) BlockColors.Indigo else if (tile.isFolder) BlockColors.Slate else art?.block
     val move = tween<Dp>(MotionSpec.MOVE_MS, easing = MotionSpec.EaseOut)
     val x by animateDpAsState(Og.wp(metrics.offset(position.column)), move, label = "x")
     val y by animateDpAsState(Og.wp(metrics.offset(position.row)), move, label = "y")
@@ -338,7 +342,7 @@ private fun Tile(
                 } }
             }
         }
-        if (selected && held == null) EditBadges(tile.size, onUnpin, onResize)
+        if (selected && held == null) EditBadges(tile.size, onUnpin, onResize, onFolder)
     }
 }
 
@@ -359,7 +363,9 @@ private fun TurningTile(turned: Boolean, front: @Composable () -> Unit, back: @C
 @Composable
 private fun BoxScope.TileFace(tile: StartTile, art: AppArt?, metrics: GridMetrics, count: Int) {
     val small = tile.size == TileSize.SMALL
-    if (tile.showsDate && !small) {
+    if (tile.isFolder) {
+        FolderFace(tile.inside, tile.size)
+    } else if (tile.showsDate && !small) {
         DateFace(tile.size, metrics)
     } else {
         AppSymbol(art, Og.wp(metrics.span(tile.size.rowsIn(metrics.columns)) * if (small) 0.5f else 0.37f), fillsTile = tile.size != TileSize.WIDE)
@@ -410,9 +416,10 @@ private fun BoxScope.DateFace(size: TileSize, metrics: GridMetrics) {
 }
 
 @Composable
-private fun BoxScope.EditBadges(size: TileSize, onUnpin: () -> Unit, onResize: () -> Unit) {
+private fun BoxScope.EditBadges(size: TileSize, onUnpin: () -> Unit, onResize: () -> Unit, onFolder: (() -> Unit)?) {
     val out = Og.wp(15)
     Badge(DesignR.drawable.ic_og_pin_off, stringResource(R.string.unpin), onUnpin, Modifier.align(Alignment.TopEnd).offset(out, -out))
+    if (onFolder != null) Badge(DesignR.drawable.ic_og_folder, stringResource(R.string.put_in_folder), onFolder, Modifier.align(Alignment.TopStart).offset(-out, -out))
     // Points the way the tile will change: medium shrinks, small grows wide, wide shrinks.
     val icon = if (size == TileSize.SMALL) DesignR.drawable.ic_og_arrow_maximize else DesignR.drawable.ic_og_arrow_minimize
     Badge(icon, stringResource(R.string.resize), onResize, Modifier.align(Alignment.BottomEnd).offset(out, out))

@@ -1,0 +1,5 @@
+<!-- Original OG Launcher artwork. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M20,5 c0,-1 -1.1,-1.6 -1.9,-1 l-9.6,7.1 c-0.7,0.5 -0.7,1.4 0,1.9 l9.6,7.1 c0.8,0.6 1.9,0 1.9,-1 z M5.5,3.5 a1.2,1.2 0 0 0 -1.2,1.2 v14.6 a1.2,1.2 0 0 0 2.4,0 v-14.6 a1.2,1.2 0 0 0 -1.2,-1.2 z" />
+</vector>

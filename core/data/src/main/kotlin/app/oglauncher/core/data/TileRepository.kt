@@ -1,9 +1,11 @@
 package app.oglauncher.core.data
 
 import app.oglauncher.core.data.db.AppRow
+import app.oglauncher.core.data.db.FolderRow
 import app.oglauncher.core.data.db.TileDao
 import app.oglauncher.core.data.db.TileRow
 import app.oglauncher.core.domain.tiles.TileSize
+import java.util.UUID
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
 
@@ -15,7 +17,13 @@ class TileRepository @Inject constructor(
     val tiles: Flow<List<TileRow>> = dao.observe()
 
     suspend fun pin(appKey: String) = dao.pin(appKey, TileSize.MEDIUM)
-    suspend fun unpin(appKey: String) = dao.unpin(appKey)
+    suspend fun unpin(appKey: String) = if (FolderRow.isKey(appKey)) dao.removeFolder(appKey) else dao.unpin(appKey)
+    val folders: Flow<List<FolderRow>> = dao.observeFolders()
+
+    suspend fun createFolder(name: String, first: String) = dao.createFolder(FolderRow(FolderRow.PREFIX + UUID.randomUUID(), name), first)
+    suspend fun rename(folder: String, name: String) = dao.saveFolder(FolderRow(folder, name))
+    suspend fun putInFolder(appKey: String, folder: String) = dao.putInFolder(appKey, folder)
+    suspend fun takeOut(appKey: String, folder: String) = dao.takeOut(appKey, folder)
     suspend fun resize(appKey: String, size: TileSize) = dao.resize(appKey, size)
     suspend fun reorder(appKeys: List<String>) = dao.reorder(appKeys)
 

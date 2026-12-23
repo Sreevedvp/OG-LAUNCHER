@@ -4,13 +4,17 @@ import android.app.role.RoleManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
+import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
@@ -56,7 +60,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import app.oglauncher.core.data.BackupRepository
 import app.oglauncher.core.data.History
+import app.oglauncher.core.data.LockedNow
 import app.oglauncher.core.data.OgSettings
 import app.oglauncher.core.data.SettingsRepository
 import app.oglauncher.core.design.Accent
@@ -69,13 +75,52 @@ import app.oglauncher.home.focus.Choices
 import app.oglauncher.home.live.OgNotificationListener
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.time.LocalDate
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @HiltViewModel
-class SettingsViewModel @Inject constructor(private val repository: SettingsRepository, private val history: History) : ViewModel() {
+class SettingsViewModel @Inject constructor(
+    @param:ApplicationContext private val context: Context,
+    private val repository: SettingsRepository,
+    private val history: History,
+    private val backups: BackupRepository,
+) : ViewModel() {
+    /** What the last backup action came to, as a text to show. */
+    var backupResult by mutableStateOf<Int?>(null)
+        private set
+
+    fun saveBackup(to: Uri, csv: Boolean) = backup(R.string.backup_failed) {
+        // "wt" also empties a longer file that was there before.
+        checkNotNull(context.contentResolver.openOutputStream(to, "wt")).use { if (csv) backups.saveCsv(it) else backups.save(it) }
+        R.string.backup_saved
+    }
+
+    fun restoreBackup(from: Uri) = backup(R.string.backup_bad) {
+        checkNotNull(context.contentResolver.openInputStream(from)).use { backups.restore(it) }
+        R.string.backup_restored
+    }
+
+    private fun backup(failed: Int, action: suspend () -> Int) = viewModelScope.launch {
+        backupResult = R.string.backup_busy
+        backupResult = try {
+            withContext(Dispatchers.IO) { action() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: LockedNow) {
+            R.string.backup_locked
+        } catch (e: Exception) {
+            Log.w("Backup", "Failed", e)
+            failed
+        }
+    }
+
     val settings = repository.settings.stateIn(viewModelScope, SharingStarted.Eagerly, OgSettings())
     fun setAccent(accent: Accent) = viewModelScope.launch { repository.setAccent(accent.name) }
     fun setLight(light: Boolean) = viewModelScope.launch { repository.setLightTheme(light) }
@@ -151,6 +196,7 @@ private fun SettingsScreen(
         Toggle(R.string.own_nav_bar, settings.ownNavBar) { model.setOwnNavBar(it) }
         Help(R.string.own_nav_bar_help)
         HistorySection(settings, model)
+        BackupSection(model)
         Spacer(Modifier.height(Og.wp(48)))
     }
 }
@@ -350,4 +396,30 @@ private fun HistorySection(settings: OgSettings, model: SettingsViewModel) {
     }
     if (deleting) Help(R.string.delete_help)
     if (deleted) Help(R.string.delete_done)
+}
+
+@Composable
+private fun BackupSection(model: SettingsViewModel) {
+    var chosen by remember { mutableStateOf<Uri?>(null) }
+    val save = rememberLauncherForActivityResult(CreateDocument("application/json")) { uri -> uri?.let { model.saveBackup(it, csv = false) } }
+    val table = rememberLauncherForActivityResult(CreateDocument("text/csv")) { uri -> uri?.let { model.saveBackup(it, csv = true) } }
+    val open = rememberLauncherForActivityResult(OpenDocument()) { uri -> chosen = uri }
+    Heading(R.string.backup)
+    Help(R.string.backup_help)
+    TextButton(stringResource(R.string.backup_save)) { save.launch("og-launcher-${LocalDate.now()}.json") }
+    TextButton(stringResource(R.string.backup_csv)) { table.launch("og-launcher-usage-${LocalDate.now()}.csv") }
+    // Some file apps do not know JSON files, so any file may be picked. Its content is checked.
+    TextButton(stringResource(R.string.backup_restore)) { open.launch(arrayOf("*/*")) }
+    chosen?.let { uri ->
+        Spacer(Modifier.height(Og.wp(14)))
+        Help(R.string.backup_replace)
+        TextButton(stringResource(R.string.backup_replace_yes)) {
+            model.restoreBackup(uri)
+            chosen = null
+        }
+    }
+    model.backupResult?.let {
+        Spacer(Modifier.height(Og.wp(14)))
+        Help(it)
+    }
 }

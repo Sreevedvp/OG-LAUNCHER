@@ -58,6 +58,8 @@ fun LockedStart(
     lock: RunningLock,
     apps: List<AppRow>,
     scroll: ScrollState,
+    /** Not null in MP3 mode. */
+    player: (@Composable () -> Unit)?,
     onOpen: (AppRow) -> Unit,
     onAskExit: () -> Unit,
     onStay: () -> Unit,
@@ -68,10 +70,11 @@ fun LockedStart(
     Column(Modifier.fillMaxSize().belowCamera().navigationBarsPadding().padding(horizontal = Og.wp(24))) {
         Column(Modifier.weight(1f).verticalScroll(scroll)) {
             BasicText(stringResource(R.string.locked_title), Modifier.padding(top = Og.wp(40)), style = Og.text(23f, color = Og.colors.subtle))
-            Countdown(lock, 96f)
+            Countdown(lock, if (player != null) 48f else 96f)
             if (lock.attempts > 0) {
                 BasicText(pluralStringResource(R.plurals.attempts, lock.attempts, lock.attempts), style = Og.text(19f, color = Og.colors.subtle))
             }
+            player?.invoke()
             Column(Modifier.padding(top = Og.wp(30))) { apps.forEach { app -> AllowedApp(app.label) { onOpen(app) } } }
         }
         Column(Modifier.padding(vertical = Og.wp(16)), Arrangement.spacedBy(Og.wp(12))) {

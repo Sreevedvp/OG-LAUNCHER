@@ -59,19 +59,25 @@ class UsageRepository @Inject constructor(private val dao: UsageDao, private val
         openNow.value = emptyList()
     }
 
+    /** Nothing is imported while [change] replaces the tables. */
+    internal suspend fun pausingImports(change: suspend () -> Unit) = lock.withLock {
+        change()
+        openNow.value = emptyList()
+    }
+
     /** Deletes what ended before [date]. */
     suspend fun prune(date: LocalDate) = lock.withLock {
         dao.prune(date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli(), date.toString())
     }
 
     /** One entry per day, oldest first. */
-    fun days(from: LocalDate, to: LocalDate, zone: ZoneId = ZoneId.systemDefault()): Flow<List<DayUsage>> {
+    fun days(from: LocalDate, to: LocalDate, zone: ZoneId = ZoneId.systemDefault(), only: String? = null): Flow<List<DayUsage>> {
         val start = from.atStartOfDay(zone).toInstant().toEpochMilli()
         val end = to.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
         val known = apps.observeKnownPackages().map { it.toSet() }.distinctUntilChanged()
         return combine(dao.sessions(start, end), dao.unlocks(start, end), openNow, known) { rows, unlocks, open, names ->
             // Only real apps: other home screens and system dialogs are not "using an app".
-            val sessions = (rows.map { AppSession(it.packageName, it.startAt, it.endAt) } + open).filter { it.packageName in names }
+            val sessions = (rows.map { AppSession(it.packageName, it.startAt, it.endAt) } + open).filter { it.packageName in names && (only == null || it.packageName == only) }
             generateSequence(from) { it.plusDays(1) }.takeWhile { !it.isAfter(to) }
                 .map { UsageSummary.day(it, zone, sessions, unlocks) }.toList()
         }.flowOn(Dispatchers.Default)

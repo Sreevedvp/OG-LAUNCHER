@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -79,6 +80,7 @@ private fun ColumnScope.Setup(
             }
             BasicText("+ " + stringResource(R.string.add_apps), style = Og.text(21f, FontWeight.SemiBold, Og.colors.symbol(null)))
         }
+        PlayerSwitch(state.settings.lockPlayer) { model.setPlayer(it) }
         Requirements(model) { ready = it }
     }
     WideButton(stringResource(R.string.start_lock), { model.startLock(minutes, onStarted) }, Modifier.padding(top = Og.wp(16)), filled = true, enabled = ready)
@@ -100,4 +102,18 @@ fun lengthName(minutes: Int): String = when {
     minutes < 60 -> "${minutes}m"
     minutes % 60 == 0 -> "${minutes / 60}h"
     else -> "${minutes / 60}½h"
+}
+
+/** Turns the locked phone into a music player. */
+@Composable
+fun PlayerSwitch(on: Boolean, onChange: (Boolean) -> Unit) = Row(
+    Modifier.padding(top = Og.wp(10)).fillMaxWidth().tileSurface()
+        .toggleable(on, remember { MutableInteractionSource() }, null, role = Role.Switch, onValueChange = onChange).padding(Og.wp(16), Og.wp(14)),
+    Arrangement.spacedBy(Og.wp(12)), Alignment.CenterVertically,
+) {
+    Column(Modifier.weight(1f)) {
+        BasicText(stringResource(R.string.mp3_mode), style = Og.text(21f, color = Og.colors.onTile))
+        BasicText(stringResource(R.string.mp3_mode_help), style = Og.text(17f, color = Og.colors.onTileSubtle))
+    }
+    BasicText(stringResource(if (on) R.string.on else R.string.off), style = Og.text(21f, FontWeight.SemiBold, if (on) Og.colors.symbol(null) else Og.colors.onTileSubtle))
 }

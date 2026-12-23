@@ -2,7 +2,7 @@
 
 A home screen for Android with live tiles, inspired by Windows Phone, and built-in tools to help you use your phone less.
 
-> **Early test version.** It has been tested on emulators running Android 10, 16 and 17, not yet on real phones. App limits have not been tested from start to finish. Keep your current launcher installed.
+> **Early test version.** It has been tested on emulators running Android 10, 16 and 17, not yet on real phones. Keep your current launcher installed.
 
 <p>
   <img src="docs/hub.png" width="200" alt="Start with coloured tiles, and the hub opened from below">
@@ -13,16 +13,18 @@ A home screen for Android with live tiles, inspired by Windows Phone, and built-
 
 ## What it does
 
-- **Start:** live tiles you can move and resize, in solid colours, all dark, or one colour.
+- **Start:** live tiles you can move and resize, folders, in solid colours, all dark, or one colour.
 - **All apps:** letters down the side to jump to an app, and search.
-- **Tally:** screen time, unlocks and time per app for today and the week, with weekly alerts and a Monday review.
-- **Lock mode:** for 5 minutes to 4 hours, only calls and the apps you choose. The screen turns to plain text on black. Phone, clock and Settings always work, and you can end a lock early.
+- **Tally:** screen time, unlocks, opens and times of day for today, the week, the month and each app, with weekly alerts and a Monday review.
+- **Share cards:** a picture of your day, week, month or focus time. App names are left off unless you turn them on.
+- **Lock mode:** for 5 minutes to 4 hours, only calls and the apps you choose. The screen turns to plain text on black. **MP3 mode** turns the locked phone into a music player. Phone, clock and Settings always work, and you can end a lock early.
 - **App limits:** a warning when you get close, and an optional block for the day.
 - **Hub (optional):** a panel from below with the time, battery, switches and notifications.
+- **Your data:** backup and restore, export to a spreadsheet, delete everything, or keep only 3 months or a year.
 
 ## Privacy
 
-OG Launcher has no internet permission, so it cannot send your data anywhere. Usage history is stored only on your phone. Notification access is optional, and notification text is not saved in the database.
+OG Launcher has no internet permission, so it cannot send your data anywhere. See the [privacy policy](PRIVACY.md). Usage history is stored only on your phone. Notification access is optional, and notification text is not saved in the database.
 
 | Access | Why | Needed? |
 |---|---|---|
@@ -44,7 +46,7 @@ adb -d install -r app/build/outputs/apk/debug/app-debug.apk
 
 Then press Home and choose OG Launcher. To switch back, open Settings → Apps → Default apps → Home app.
 
-Uninstalling deletes your history and layout. There is no backup yet.
+Uninstalling deletes your history and layout. Save a backup in Settings first.
 
 ## Code
 
@@ -57,11 +59,13 @@ Kotlin, Jetpack Compose, Room, DataStore, Hilt and WorkManager.
 | `core/data` | database, settings, usage history |
 | `core/design` | theme, motion, icons, font |
 
+The scripts in `tools` try out lock mode, limits, recovery and the other features on an emulator, like a person would. They reinstall the app, so never point them at a phone you use.
+
 Run the rule tests with `./gradlew :core:domain:test`. Their cases are plain text files in [`core/domain/src/test/resources/cases`](core/domain/src/test/resources/cases/README.md); add a line to add a case.
 
 ## Next
 
-Music player mode for the lock, folders, share cards and backup. The full plan is in [PLAN.md](PLAN.md).
+Testing on real phones, more accessibility work and a Play Store release. The full plan is in [PLAN.md](PLAN.md).
 
 ## Credits
 

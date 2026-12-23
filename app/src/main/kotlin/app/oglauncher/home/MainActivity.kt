@@ -32,6 +32,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -40,6 +41,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
 import app.oglauncher.core.data.RunningLock
 import app.oglauncher.core.data.db.AppRow
+import app.oglauncher.core.data.db.FolderRow
 import app.oglauncher.core.design.Accent
 import app.oglauncher.core.design.OgTheme
 import app.oglauncher.core.design.TileStyle
@@ -47,13 +49,16 @@ import app.oglauncher.core.design.Turnstile
 import app.oglauncher.home.applist.AppListScreen
 import app.oglauncher.home.art.LocalAppArt
 import app.oglauncher.home.focus.FocusActivity
+import app.oglauncher.home.focus.LockPlayer
 import app.oglauncher.home.focus.LockSheet
 import app.oglauncher.home.focus.LockedStart
 import app.oglauncher.home.hub.HubButtons
 import app.oglauncher.home.hub.HubHost
 import app.oglauncher.home.safety.SafeHome
 import app.oglauncher.home.safety.SafeMode
+import app.oglauncher.home.start.ChooseFolder
 import app.oglauncher.home.start.Dock
+import app.oglauncher.home.start.FolderSheet
 import app.oglauncher.home.start.StartScreen
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.delay
@@ -128,6 +133,8 @@ private fun Locked(state: LauncherState, lock: RunningLock, viewModel: LauncherV
     val actions = remember(context, view) { AppActions(context, view) }
     var hub by remember { mutableStateOf(false) }
     var lockSheet by remember { mutableStateOf(false) }
+    var folder by rememberSaveable { mutableStateOf<String?>(null) }
+    var filing by remember { mutableStateOf<String?>(null) }
     val scroll = rememberScrollState()
     LifecycleResumeEffect(Unit) {
         viewModel.guard()
@@ -141,6 +148,7 @@ private fun Locked(state: LauncherState, lock: RunningLock, viewModel: LauncherV
         LockedStart(
             lock, state.apps.filter { it.packageName in lock.allowed || it.packageName in viewModel.essentials },
             scroll,
+            player = if (state.settings.lockPlayer) ({ MusicPlayer(state, lock, viewModel, actions) }) else null,
             onOpen = { actions.open(it) },
             onAskExit = { viewModel.askToExit() },
             onStay = { viewModel.stayLocked() },
@@ -164,10 +172,16 @@ private fun Launcher(state: LauncherState, viewModel: LauncherViewModel, homePre
     var query by rememberSaveable { mutableStateOf<String?>(null) }
     var hub by remember { mutableStateOf(false) }
     var lockSheet by remember { mutableStateOf(false) }
+    var folder by rememberSaveable { mutableStateOf<String?>(null) }
+    var filing by remember { mutableStateOf<String?>(null) }
     val live by viewModel.live.collectAsStateWithLifecycle()
     val resumed = LocalLifecycleOwner.current.lifecycle.currentStateAsState().value.isAtLeast(Lifecycle.State.RESUMED)
 
     fun open(app: AppRow) {
+        if (FolderRow.isKey(app.key)) {
+            folder = app.key
+            return
+        }
         if (opening) return
         opening = true
         hub = false
@@ -197,7 +211,9 @@ private fun Launcher(state: LauncherState, viewModel: LauncherViewModel, homePre
     }
     LaunchedEffect(homePresses) {
         homePresses.collect {
-            if (hub || lockSheet) {
+            if (hub || lockSheet || folder != null || filing != null) {
+                folder = null
+                filing = null
                 hub = false
                 lockSheet = false
             } else {
@@ -231,7 +247,7 @@ private fun Launcher(state: LauncherState, viewModel: LauncherViewModel, homePre
                 }
             },
         ),
-        canPullDown = { pager.currentPage == START && startScroll.value == 0 && editing == null && !opening && !lockSheet },
+        canPullDown = { pager.currentPage == START && startScroll.value == 0 && editing == null && !opening && !lockSheet && folder == null && filing == null },
     ) {
         HorizontalPager(
             pager,
@@ -249,6 +265,7 @@ private fun Launcher(state: LauncherState, viewModel: LauncherViewModel, homePre
                     onUnpin = { viewModel.unpin(it) },
                     onResize = { viewModel.resize(it) },
                     onReorder = { viewModel.reorder(it) },
+                    onFolder = { filing = it.app.key },
                 ) {
                     Dock({ lockSheet = true }, { hub = true }, { scope.launch { pager.animateScrollToPage(APPS) } })
                 }
@@ -272,5 +289,38 @@ private fun Launcher(state: LauncherState, viewModel: LauncherViewModel, homePre
             }
         }
         LockSheet(lockSheet) { lockSheet = false }
+        val folderName = stringResource(R.string.folder)
+        FolderSheet(
+            state.tiles.firstOrNull { it.app.key == folder }, state.groups.flatMap { it.items }, onClose = { folder = null },
+            onOpen = { app ->
+                folder = null
+                open(app)
+            },
+            onRename = { name -> folder?.let { viewModel.renameFolder(it, name) } },
+            onAdd = { app -> folder?.let { viewModel.putInFolder(app, it) } },
+            onTakeOut = { app -> folder?.let { viewModel.takeOut(app, it) } },
+        )
+        ChooseFolder(
+            state.tiles.firstOrNull { it.app.key == filing }, state.tiles.filter { it.isFolder }, onClose = { filing = null },
+            onNew = { tile ->
+                viewModel.createFolder(folderName, tile.app.key)
+                filing = null
+                editing = null
+            },
+            onPick = { tile, target ->
+                viewModel.putInFolder(tile.app, target.app.key)
+                filing = null
+                editing = null
+            },
+        )
     }
+}
+
+@Composable
+private fun MusicPlayer(state: LauncherState, lock: RunningLock, viewModel: LauncherViewModel, actions: AppActions) {
+    val track by viewModel.liveStore.track.collectAsStateWithLifecycle()
+    // Only a music app that may be used during this lock can be opened.
+    val names = listOfNotNull(track?.packageName, viewModel.musicApp)
+    val app = names.firstNotNullOfOrNull { name -> state.apps.firstOrNull { it.packageName == name && name in lock.allowed } }
+    LockPlayer(track, app?.let { { actions.open(it) } })
 }

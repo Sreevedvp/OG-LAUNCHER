@@ -74,6 +74,7 @@ import app.oglauncher.core.data.OgSettings
 import app.oglauncher.core.data.RunningLock
 import app.oglauncher.core.data.SettingsRepository
 import app.oglauncher.core.data.SystemApps
+import app.oglauncher.core.data.SystemRole
 import app.oglauncher.core.data.UsageRepository
 import app.oglauncher.core.data.db.AppRow
 import app.oglauncher.core.design.Accent
@@ -96,6 +97,7 @@ import app.oglauncher.home.art.AppArtLoader
 import app.oglauncher.home.art.AppSymbol
 import app.oglauncher.home.art.LocalAppArt
 import app.oglauncher.home.art.rememberAppArt
+import app.oglauncher.home.live.LiveStore
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -120,7 +122,8 @@ data class FocusState(
 @HiltViewModel
 class FocusViewModel @Inject constructor(
     @param:ApplicationContext private val context: Context,
-    settings: SettingsRepository,
+    private val settings: SettingsRepository,
+    private val live: LiveStore,
     apps: AppRepository,
     private val locks: LockRepository,
     private val limits: LimitRepository,
@@ -141,6 +144,14 @@ class FocusViewModel @Inject constructor(
     fun usageAllowed() = usage.isAllowed()
     fun refresh() = viewModelScope.launch { usage.refresh() }
     fun allow(app: AppRow, on: Boolean) = viewModelScope.launch { locks.setAllowed(app.packageName, on) }
+
+    val musicApp: String? by lazy { systemApps.packageFor(SystemRole.MUSIC) }
+
+    /** Turning it on also allows the music app, or there would be nothing to play. */
+    fun setPlayer(on: Boolean) = viewModelScope.launch {
+        settings.setLockPlayer(on)
+        if (on) (live.track.value?.packageName ?: musicApp)?.let { locks.setAllowed(it, true) }
+    }
 
     fun startLock(minutes: Int, then: () -> Unit) = viewModelScope.launch {
         locks.start(minutes * 60_000L)
@@ -243,6 +254,7 @@ private fun LockPage(state: FocusState, model: FocusViewModel) {
             if (state.summary.completed > 0) Summary(state.summary)
             BasicText(clock(minutes * 60_000L).takeIf { minutes > 5 } ?: "5m", style = Og.text(88f, FontWeight.Light, Og.colors.symbol(null)))
             Choices(listOf(5, 15, 25, 45, 60, 90, 120, 240), minutes, ::lengthName) { minutes = it }
+            PlayerSwitch(state.settings.lockPlayer) { model.setPlayer(it) }
             Requirements(model) { ready = it }
             WideButton(
                 stringResource(R.string.start_lock),

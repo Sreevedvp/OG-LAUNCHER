@@ -36,8 +36,9 @@ interface AppDao {
 interface TileDao {
     /** Tiles of removed apps are hidden, and return if the app does. */
     @Query(
-        """SELECT tile.* FROM tile JOIN app ON app.`key` = tile.appKey
-           WHERE app.removedAt IS NULL ORDER BY tile.position""",
+        """SELECT tile.* FROM tile LEFT JOIN app ON app.`key` = tile.appKey
+           WHERE (app.`key` IS NOT NULL AND app.removedAt IS NULL) OR tile.appKey LIKE 'folder:%'
+           ORDER BY tile.position""",
     )
     fun observe(): Flow<List<TileRow>>
 
@@ -70,6 +71,61 @@ interface TileDao {
 
     @Transaction
     suspend fun reorder(keys: List<String>) = keys.forEachIndexed { index, key -> move(key, index) }
+
+    @Query("SELECT * FROM folder")
+    fun observeFolders(): Flow<List<FolderRow>>
+
+    @Upsert
+    suspend fun saveFolder(folder: FolderRow)
+
+    @Query("UPDATE tile SET folder = :folder WHERE appKey = :appKey")
+    suspend fun setFolder(appKey: String, folder: String?)
+
+    @Query("SELECT COALESCE(MAX(position), 0) + 1 FROM tile")
+    suspend fun nextPosition(): Int
+
+    @Query("UPDATE tile SET folder = NULL WHERE folder = :key")
+    suspend fun emptyFolder(key: String)
+
+    @Query("DELETE FROM folder WHERE `key` = :key")
+    suspend fun deleteFolderRow(key: String)
+
+    /** The new folder takes the place of the tile it starts with. */
+    @Transaction
+    suspend fun createFolder(folder: FolderRow, first: String) {
+        val place = position(first) ?: nextPosition()
+        saveFolder(folder)
+        put(TileRow(folder.key, TileSize.MEDIUM, place))
+        setFolder(first, folder.key)
+    }
+
+    @Query("SELECT position FROM tile WHERE appKey = :appKey")
+    suspend fun position(appKey: String): Int?
+
+    @Query("SELECT COUNT(*) FROM tile WHERE folder = :key")
+    suspend fun countIn(key: String): Int
+
+    @Transaction
+    suspend fun putInFolder(appKey: String, folder: String) {
+        add(listOf(TileRow(appKey, TileSize.MEDIUM, nextPosition())))
+        setFolder(appKey, folder)
+    }
+
+    /** Back onto Start, at the end. The last one out removes the folder. */
+    @Transaction
+    suspend fun takeOut(appKey: String, folder: String) {
+        move(appKey, nextPosition())
+        setFolder(appKey, null)
+        if (countIn(folder) == 0) removeFolder(folder)
+    }
+
+    /** What was inside goes back onto Start. */
+    @Transaction
+    suspend fun removeFolder(key: String) {
+        emptyFolder(key)
+        unpin(key)
+        deleteFolderRow(key)
+    }
 }
 
 @Dao

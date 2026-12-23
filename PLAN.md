@@ -567,7 +567,7 @@ What we learned: the block screen must confirm it is visible, and fall back to H
 - [x] Save order and sizes in Room
 - [x] Pin and unpin from the app list
 - [x] Edit mode: select, resize, unpin, drag, edge scrolling
-- [ ] Folders: create, open in place, rename, remove
+- [x] Folders: create, rename, remove (they open as a sheet from below)
 - [x] 4 and 6 column options
 - [x] Accent picker, light and dark themes
 - [ ] Accessibility labels, plus move and resize actions for TalkBack
@@ -590,7 +590,7 @@ Done now so history builds while the visuals improve.
 - [x] WorkManager import every 3 hours, and whenever Start opens
 - [ ] Coverage flag for partial days
 - [ ] Plain debug page showing today's totals
-- [ ] Simple database export to a file you choose
+- [x] Simple database export to a file you choose
 - [ ] Tests: midnight, time zone change, reboot, split screen, missing end event, duplicate import
 
 **Acceptance**
@@ -638,9 +638,9 @@ Done now so history builds while the visuals improve.
 
 - [x] Lock page in Tally: focus time by day, streak, past locks, tries stopped
 - [x] Weekly alerts in Tally, and a Monday review notification (rules tested; the notification still has to be seen on a phone with 3 or more recorded days)
-- [ ] Month page (today and week are done)
-- [ ] App and category pages
-- [ ] Category assignment, starting from Android's own app category
+- [x] Month page
+- [x] A page for every app, and time per kind of app
+- [x] Kinds of apps, from Android's own app category (changing a category yourself is not possible yet)
 - [ ] Unlocks, wakes, longest session, notifications, comparisons
 - [ ] Partial and missing data shown clearly
 - [ ] TalkBack descriptions for charts
@@ -653,18 +653,18 @@ Done now so history builds while the visuals improve.
 
 ### Phase 7: Limits and alerts
 
-- [ ] Limit engine in `:core:domain`, tests first
-- [ ] Create and edit app, category and total limits, with days and hours
-- [ ] Monitor service with a clear notification and a screen-off pause
-- [ ] 80%, 5-minute and 100% alerts
-- [ ] Snooze with a daily cap
-- [ ] Block page for rules set to block
+- [x] Limit engine in `:core:domain`, tests first
+- [x] Create and edit app and total limits, with days (no limits per category or hour yet)
+- [x] Monitor service with a clear notification and a screen-off pause
+- [x] 80% and 100% alerts
+- [x] Snooze with a daily cap
+- [x] Block page for rules set to block
 - [ ] Battery exemption prompt and brand-specific help
-- [ ] Detect and show monitoring gaps
+- [x] Detect and show monitoring gaps
 - [ ] Tests: several limits at once, midnight, restart, snooze, permission removed mid-use
 
 **Acceptance**
-- [ ] A 5-minute test limit warns at 4 minutes and acts at 5, each within 10 seconds
+- [x] A 1-minute test limit warned at 48 seconds and acted at 60 (`tools/check-limits.sh`, emulator)
 - [ ] Each alert appears once, even after killing the app
 - [ ] A full day of battery use is recorded with monitoring on and off
 - [ ] Phone calls are unaffected
@@ -673,49 +673,49 @@ Done now so history builds while the visuals improve.
 
 Test with **2-minute sessions** first, and keep adb connected so the app can be removed if something goes wrong.
 
-- [ ] Timer logic in `:core:domain`, covering every row in 6.6
-- [ ] Always-allowed list and phone app detection
-- [ ] Profiles and app picker
-- [ ] Checks before starting
-- [ ] Locked Start with countdown
-- [ ] Block page and return to Home
-- [ ] Emergency call button and call detection
-- [ ] End early flow
-- [ ] Save, restore and resume after reboot
-- [ ] End summary and logs
-- [ ] Fail-open behaviour and the 4-hour cap
-- [ ] **Next: MP3 mode.** While locked, turn the phone into a simple music player: track, artist, play, skip and volume, on black. It controls the music app that is already playing, through Android media sessions (we already have notification access)
+- [x] Timer logic in `:core:domain`, covering every row in 6.6
+- [x] Always-allowed list and phone app detection
+- [x] App picker (no profiles yet)
+- [x] Checks before starting
+- [x] Locked Start with countdown
+- [x] Block page and return to Home
+- [x] Emergency call button and call detection
+- [x] End early flow
+- [x] Save, restore and resume after reboot
+- [x] End summary and logs
+- [x] Fail-open behaviour and the 4-hour cap
+- [x] MP3 mode: the locked phone is a music player with song, artist, progress, play, skip and volume. Tested with a stand-in player, not yet with a real music app
 - [ ] Try to bypass it through recents, notifications, links, share menu, split screen, picture-in-picture, bubbles and assistant. Record results
 
 **Acceptance**
 - [ ] Emergency dialer opens in one tap at every stage. **Do not place a real emergency call**
 - [ ] An incoming normal call and an internet call can be answered while locked
 - [ ] An alarm rings and can be dismissed
-- [ ] Reboot, app kill and clock changes follow the table in 6.6
+- [x] Reboot, app kill and clock changes follow the table in 6.6
 - [ ] A blocked app is covered within 2 seconds in 20 out of 20 tries on your phone
 - [ ] The lock always ends on time, and early exit always works
 
 ### Phase 9: Share cards
 
-- [ ] Card designs in both sizes
-- [ ] Hide names, hide categories, choose date range and accent
-- [ ] Preview, then share or save
-- [ ] `FileProvider`, explicit read permission, cache cleanup
+- [x] Card designs in both sizes
+- [x] Names hidden by default; choose day, week, month or focus, and the colour
+- [x] Preview, then share or save
+- [x] `FileProvider`, explicit read permission, cache cleanup
 - [ ] Image comparison tests for each design
 
 **Acceptance**
 - [ ] Cards share correctly to three apps you use
-- [ ] App names are hidden unless switched on
+- [x] App names are hidden unless switched on
 - [ ] Text is not cut off with long names or large numbers
 
 ### Phase 10: Backup, polish and release candidate
 
-- [ ] Full backup: consistent database copy, settings and tile layout in one file with a version number
-- [ ] Restore with validation and an automatic safety copy first
-- [ ] CSV export for spreadsheets
-- [ ] "Delete all usage data" button
-- [ ] Decide about Android's automatic cloud backup. Default: exclude the usage database
-- [ ] Database migration tests for every version
+- [x] Full backup: consistent database copy, settings and tile layout in one file with a version number
+- [x] Restore checks the whole file first and changes everything or nothing (no automatic safety copy yet)
+- [x] CSV export for spreadsheets
+- [x] "Delete all usage data" button
+- [x] Android's automatic cloud backup is off for everything
+- [x] Database migration tests for every version
 - [ ] First-run guide that asks for each permission only when needed
 - [ ] TalkBack, large font, contrast and reduced motion review
 - [ ] Test on Android 10, 14, 16 and 17 emulators and at least one other phone brand
