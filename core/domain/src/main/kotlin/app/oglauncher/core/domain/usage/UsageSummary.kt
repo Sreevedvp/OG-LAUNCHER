@@ -57,3 +57,6 @@ object UsageSummary {
 
     private const val HOUR = 3_600_000L
 }
+
+/** Screen time up to [hour]:[minute] on that day, for a fair comparison with today so far. */
+fun DayUsage.by(hour: Int, minute: Int): Long = hours.take(hour).sum() + (hours.getOrNull(hour) ?: 0) * minute / 60

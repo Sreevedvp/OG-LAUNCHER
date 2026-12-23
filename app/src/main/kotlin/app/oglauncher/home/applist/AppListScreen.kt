@@ -11,6 +11,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -18,12 +19,13 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -47,11 +49,14 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import app.oglauncher.core.data.db.AppRow
 import app.oglauncher.core.design.MotionSpec
 import app.oglauncher.core.design.Og
@@ -68,21 +73,20 @@ import app.oglauncher.home.art.rememberAppArt
 import app.oglauncher.home.start.CircleButton
 import kotlinx.coroutines.launch
 
-/** App list sizes in Windows Phone units, measured from a Lumia running 8.1. */
+/** App list sizes in Windows Phone units. */
 private object Metrics {
-    const val ICON_LEFT = 86f
+    /** Room for the group letter, left of the icons. */
+    const val GUTTER = 52f
     const val ICON = 52f
     const val GAP = 12f
     const val TEXT_LEFT = 17f
-    const val NAME = 32f
-    const val LETTER = 34f
-    const val SEARCH_LEFT = 25f
+    const val NAME = 28f
+    const val LETTER = 24f
+    const val EDGE = 24f
 }
 
-private sealed interface Entry {
-    data class Header(val letter: Char) : Entry
-    data class App(val row: AppRow) : Entry
-}
+/** [leads] is set on the first app of each letter. */
+private class Entry(val app: AppRow, val letter: Char, val leads: Boolean)
 
 @Composable
 fun AppListScreen(
@@ -101,6 +105,7 @@ fun AppListScreen(
     val scope = rememberCoroutineScope()
     var jumping by rememberSaveable { mutableStateOf(false) }
     var menuFor by rememberSaveable { mutableStateOf<String?>(null) }
+    var scrubbed by remember { mutableStateOf<Char?>(null) }
 
     LaunchedEffect(isShown) {
         if (!isShown) {
@@ -118,70 +123,85 @@ fun AppListScreen(
     }
 
     val entries = remember(state.groups) {
-        state.groups.flatMap { group -> listOf(Entry.Header(group.letter)) + group.items.map(Entry::App) }
+        state.groups.flatMap { group -> group.items.mapIndexed { index, app -> Entry(app, group.letter, leads = index == 0) } }
     }
-    val found = remember(state.apps, query) { query?.takeIf { it.isNotBlank() }?.let { AppIndex.search(state.apps, it) { app -> app.label } } }
-    val shown = found?.map(Entry::App) ?: entries
+    val found = remember(state.apps, query) {
+        query?.takeIf { it.isNotBlank() }?.let { text ->
+            AppIndex.search(state.apps, text) { it.label }.map { Entry(it, ' ', leads = false) }
+        }
+    }
 
     Box(modifier.fillMaxSize().background(Og.colors.background)) {
-        val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        Column(Modifier.fillMaxSize().imePadding()) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
             if (query != null) {
-                SearchBox({ onQuery(it) }, onGo = { found?.firstOrNull()?.let(onOpen) }, Modifier.statusBarsPadding())
+                SearchBox({ onQuery(it) }, onGo = { found?.firstOrNull()?.let { onOpen(it.app) } }, Modifier)
+            } else {
+                Title(state.apps.size) { menuFor = null; onQuery("") }
             }
-            Box(Modifier.weight(1f)) {
+            BoxWithConstraints(Modifier.weight(1f)) {
+                val density = LocalDensity.current
+                val viewport = constraints.maxHeight
+                val pitch = with(density) { Og.wp(Metrics.ICON + Metrics.GAP).toPx() }
                 LazyColumn(
                     Modifier.fillMaxSize(),
                     if (query == null) list else remember(query) { LazyListState() },
-                    PaddingValues(top = if (query == null) top + Og.wp(12) else Og.wp(12), bottom = bottom + Og.wp(48)),
+                    PaddingValues(top = Og.wp(6), bottom = bottom + Og.wp(48)),
                 ) {
-                    items(
-                        shown,
-                        key = { if (it is Entry.App) it.row.key else (it as Entry.Header).letter.toString() },
-                        contentType = { it is Entry.App },
-                    ) { entry ->
-                        when (entry) {
-                            is Entry.Header -> LetterHeader(entry.letter, turnstile, list) { jumping = true }
-                            is Entry.App -> AppRowItem(
-                                app = entry.row,
-                                pinned = entry.row.key in state.pinned,
-                                menuOpen = menuFor == entry.row.key,
-                                turnstile = turnstile,
-                                list = list,
-                                onOpen = { if (menuFor != null) menuFor = null else onOpen(entry.row) },
-                                onMenu = { menuFor = entry.row.key },
-                                onPin = { menuFor = null; onPin(entry.row) },
-                                onUninstall = { menuFor = null; onUninstall(entry.row) },
-                                onInfo = { menuFor = null; onInfo(entry.row) },
-                            )
-                        }
+                    items(found ?: entries, key = { it.app.key }) { entry ->
+                        AppRowItem(
+                            entry = entry,
+                            pinned = entry.app.key in state.pinned,
+                            menuOpen = menuFor == entry.app.key,
+                            // While a finger is on the rail, only that letter stays lit.
+                            dimmed = { scrubbed.let { it != null && it != entry.letter } },
+                            turnstile = turnstile,
+                            list = list,
+                            onLetter = { jumping = true },
+                            onOpen = { if (menuFor != null) menuFor = null else onOpen(entry.app) },
+                            onMenu = { menuFor = entry.app.key },
+                            onPin = { menuFor = null; onPin(entry.app) },
+                            onUninstall = { menuFor = null; onUninstall(entry.app) },
+                            onInfo = { menuFor = null; onInfo(entry.app) },
+                        )
                     }
                 }
                 if (found?.isEmpty() == true) {
                     BasicText(
                         stringResource(R.string.nothing_found),
-                        Modifier.padding(Og.wp(Metrics.SEARCH_LEFT), Og.wp(24)),
+                        Modifier.padding(Og.wp(Metrics.EDGE)),
                         style = Og.text(27f, color = Og.colors.subtle),
                     )
                 }
+                if (query == null) {
+                    val room = maxHeight - bottom - Og.wp(24)
+                    val letters = remember(state.groups) { state.groups.map { it.letter } }
+                    val railTop = with(density) { ((maxHeight - bottom - minOf(room, Og.wp(34) * letters.size)) / 2).toPx() }
+                    LetterRail(
+                        letters, room,
+                        onLetter = { letter, y ->
+                            scrubbed = letter
+                            if (letter != null) {
+                                menuFor = null
+                                val index = entries.indexOfFirst { it.letter == letter }
+                                val height = entries.count { it.letter == letter } * pitch
+                                // Bring the apps to the finger, but keep the whole group in view.
+                                val at = (railTop + y - pitch / 2).coerceIn(0f, (viewport - height).coerceAtLeast(0f))
+                                scope.launch { list.scrollToItem(index, -at.toInt()) }
+                            }
+                        },
+                        onOpenGrid = { jumping = true },
+                        Modifier.align(Alignment.TopEnd).padding(top = with(density) { railTop.toDp() }),
+                    )
+                }
             }
-        }
-        if (query == null) {
-            CircleButton(
-                DesignR.drawable.ic_og_search,
-                stringResource(R.string.search),
-                { menuFor = null; onQuery("") },
-                Modifier.padding(start = Og.wp(Metrics.SEARCH_LEFT), top = top + Og.wp(17)),
-                mirrored = true,
-            )
         }
         JumpList(
             visible = jumping,
             available = remember(state.groups) { state.groups.mapTo(HashSet()) { it.letter } },
             onPick = { letter ->
                 jumping = false
-                val index = entries.indexOfFirst { it is Entry.Header && it.letter == letter }
+                val index = entries.indexOfFirst { it.letter == letter }
                 if (index >= 0) scope.launch { list.scrollToItem(index) }
             },
             onDismiss = { jumping = false },
@@ -190,65 +210,78 @@ fun AppListScreen(
 }
 
 @Composable
-private fun LetterHeader(letter: Char, turnstile: Turnstile, list: LazyListState, onClick: () -> Unit) {
-    val description = stringResource(R.string.jump_from, letter.toString())
-    val left = with(LocalDensity.current) { Og.wp(Metrics.ICON_LEFT).toPx() }
-    Box(
-        Modifier
-            .padding(start = Og.wp(Metrics.ICON_LEFT), bottom = Og.wp(Metrics.GAP))
-            .turnstile(turnstile, letter, { list.rankOf(letter.toString()) }, left)
-            .tilt()
-            .size(Og.wp(Metrics.ICON))
-            .border(Og.wp(2.5f), Og.colors.accent, Og.shape)
-            .clickable(remember { MutableInteractionSource() }, null, onClick = onClick)
-            .semantics { contentDescription = description },
+private fun Title(count: Int, onSearch: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = Og.wp(Metrics.EDGE), end = Og.wp(13), top = Og.wp(4), bottom = Og.wp(8)),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        BasicText(stringResource(R.string.apps_title), Modifier.alignByBaseline(), style = Og.text(52f, FontWeight.Light))
         BasicText(
-            letter.toString(),
-            Modifier.align(Alignment.BottomStart).padding(start = Og.wp(9), bottom = Og.wp(6)),
-            style = Og.text(Metrics.LETTER, color = Og.colors.accent),
+            count.toString(), Modifier.alignByBaseline().padding(start = Og.wp(10)).weight(1f),
+            style = Og.text(20f, color = Og.colors.subtle),
         )
+        CircleButton(DesignR.drawable.ic_og_search, stringResource(R.string.search), onSearch)
     }
 }
 
 @Composable
 private fun AppRowItem(
-    app: AppRow,
+    entry: Entry,
     pinned: Boolean,
     menuOpen: Boolean,
+    dimmed: () -> Boolean,
     turnstile: Turnstile,
     list: LazyListState,
+    onLetter: () -> Unit,
     onOpen: () -> Unit,
     onMenu: () -> Unit,
     onPin: () -> Unit,
     onUninstall: () -> Unit,
     onInfo: () -> Unit,
 ) {
+    val app = entry.app
     val art = rememberAppArt(app)
-    Column(Modifier.fillMaxWidth().turnstile(turnstile, app.key, { list.rankOf(app.key) }, 0f)) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .combinedClickable(
-                    remember { MutableInteractionSource() }, null,
-                    onLongClickLabel = stringResource(R.string.more_options),
-                    onLongClick = onMenu,
-                    onClick = onOpen,
-                )
-                .tilt()
-                .padding(start = Og.wp(Metrics.ICON_LEFT), bottom = Og.wp(Metrics.GAP)),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.size(Og.wp(Metrics.ICON)).tileSurface(art?.color ?: Og.colors.accent)) {
-                AppSymbol(art, Og.wp(Metrics.ICON * 0.62f))
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .turnstile(turnstile, app.key, { list.rankOf(app.key) }, 0f)
+            .graphicsLayer { alpha = if (dimmed()) 0.18f else 1f },
+    ) {
+        Row(Modifier.fillMaxWidth().padding(bottom = Og.wp(Metrics.GAP)), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.width(Og.wp(Metrics.GUTTER)).height(Og.wp(Metrics.ICON)), Alignment.Center) {
+                if (entry.leads) {
+                    val description = stringResource(R.string.jump_from, entry.letter.toString())
+                    Box(
+                        Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null, onClick = onLetter)
+                            .semantics { contentDescription = description },
+                        Alignment.Center,
+                    ) {
+                        BasicText(entry.letter.toString(), style = Og.text(Metrics.LETTER, FontWeight.SemiBold, Og.colors.symbol(null)))
+                    }
+                }
             }
-            BasicText(
-                app.label,
-                Modifier.padding(start = Og.wp(Metrics.TEXT_LEFT)),
-                style = Og.text(Metrics.NAME),
-                maxLines = 1,
-                softWrap = false,
-            )
+            Row(
+                Modifier
+                    .weight(1f)
+                    .combinedClickable(
+                        remember { MutableInteractionSource() }, null,
+                        onLongClickLabel = stringResource(R.string.more_options),
+                        onLongClick = onMenu,
+                        onClick = onOpen,
+                    )
+                    .tilt()
+                    .padding(end = Og.wp(50)),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(Og.wp(Metrics.ICON)).tileSurface()) { AppSymbol(art, Og.wp(Metrics.ICON * 0.62f)) }
+                BasicText(
+                    app.label,
+                    Modifier.padding(start = Og.wp(Metrics.TEXT_LEFT)),
+                    style = Og.text(Metrics.NAME),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         val grow = tween<androidx.compose.ui.unit.IntSize>(MotionSpec.MOVE_MS, easing = MotionSpec.EaseOut)
         AnimatedVisibility(menuOpen, enter = expandVertically(grow), exit = shrinkVertically(grow)) {

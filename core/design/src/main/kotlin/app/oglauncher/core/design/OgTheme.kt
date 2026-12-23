@@ -10,11 +10,11 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -41,12 +41,28 @@ enum class Accent(val color: Color) {
 }
 
 @Immutable
-data class OgColors(val accent: Color, val light: Boolean, val soft: Boolean = true) {
+data class OgColors(val accent: Color, val light: Boolean, val soft: Boolean = true, val dark: Boolean = true) {
     val background = if (light) Color.White else Color.Black
     val foreground = if (light) Color.Black else Color.White
     val subtle = foreground.copy(alpha = 0.6f)
-    val disabledTile = if (light) Color(0xFFDDDDDD) else Color(0xFF1F1F1F)
-    val disabledText = if (light) Color(0xFF999999) else Color(0xFF666666)
+
+    /** The one colour of all blocks. */
+    val tile = if (!dark) accent else if (light) Color(0xFFEDEDF0) else Color(0xFF17171B)
+
+    /** Text on a tile, and on its quieter lines. */
+    val onTile = if (dark) foreground.copy(alpha = 0.92f) else Color.White
+    val onTileSubtle = if (dark) foreground.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.85f)
+
+    /** The colour of a symbol whose app has [own] as its colour. */
+    fun symbol(own: Color?): Color {
+        if (!dark) return Color.White
+        val color = own ?: accent
+        // Near-black brands would vanish on a dark tile.
+        if (color.luminance() < 0.03f) return if (light) color else onTile
+        return if (light) lerp(color, Color.Black, 0.1f) else lerp(color, Color.White, 0.12f)
+    }
+    val disabledTile = if (light) Color(0xFFE4E4E6) else if (dark) Color(0xFF0A0A0C) else Color(0xFF1F1F1F)
+    val disabledText = if (light) Color(0xFFA5A5A5) else Color(0xFF4A4A4E)
 }
 
 val Selawik = FontFamily(
@@ -84,12 +100,12 @@ object Og {
 }
 
 @Composable
-fun OgTheme(accent: Accent, light: Boolean, soft: Boolean, content: @Composable () -> Unit) {
+fun OgTheme(accent: Accent, light: Boolean, soft: Boolean, dark: Boolean, content: @Composable () -> Unit) {
     BoxWithConstraints {
         // Beyond a large phone, tiles stop growing.
         val unit = min(maxWidth, 600.dp) / 480
         CompositionLocalProvider(
-            LocalColors provides OgColors(accent.color, light, soft),
+            LocalColors provides OgColors(accent.color, light, soft, dark),
             LocalUnit provides unit,
             // Android's glow and stretch have no place here.
             LocalOverscrollFactory provides null,
@@ -98,12 +114,6 @@ fun OgTheme(accent: Accent, light: Boolean, soft: Boolean, content: @Composable 
     }
 }
 
-/** The tile background: a gentle slope of light in our look, flat colour in the classic one. */
+/** Every block is the same flat colour. */
 @Composable
-fun Modifier.tileSurface(color: Color): Modifier = clip(Og.shape).background(
-    if (Og.colors.soft) {
-        Brush.linearGradient(listOf(lerp(color, Color.White, 0.10f), color, lerp(color, Color.Black, 0.14f)))
-    } else {
-        Brush.linearGradient(listOf(color, color))
-    },
-)
+fun Modifier.tileSurface(): Modifier = clip(Og.shape).background(Og.colors.tile)

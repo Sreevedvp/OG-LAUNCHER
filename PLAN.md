@@ -6,7 +6,10 @@ Status: phase 1 done, plus most of phases 2, 3 and 5 and part of 6, all tested o
 
 What that changes:
 
-- **Look (changed 23 December):** close to Windows Phone but clearly our own: soft corners, a light slope on tiles, our own Ember accent. "Soft tiles" off gives plain squares.
+- **Look (changed 23 December):** our own. Black background, every block one flat dark colour, two-tone icons drawn for this app, one accent. Switches bring back filled or square blocks. This replaces the Fluent icons and the boxed letters in section 4.
+- **App list:** letters run down the right side. Sliding along them swells the letters, brings that letter's apps to the finger and fades the rest.
+- **Tally:** the stats app, with a full-width preview of the day on Start.
+- **Battery rules for the UI:** nothing may move on Start unless it was touched in the last 40 seconds; live tiles turn every 7 to 13 seconds until then, and not at all in battery saver; no endless animations; animations ask for 60 frames a second, not 120. Measured on the emulator, resting Start: 932 frames a minute before, 0 after. Light given off by the screen image: 17.4% before, 2.6% after. Real battery use still has to be measured on a phone.
 - **OG navigation bar:** optional Back, Start and Search bar that slides up from below on Start and the app list. It cannot replace Android's bar inside other apps: that needs an accessibility service, which section 6 rules out for the Play build.
 - Play release work is part of v1 (new phase 10b), not a later option.
 - Lock mode stays "launcher plus monitor". Accessibility and device owner are out of the Play build.

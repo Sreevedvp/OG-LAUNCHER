@@ -61,7 +61,6 @@ import app.oglauncher.core.data.SettingsRepository
 import app.oglauncher.core.design.Accent
 import app.oglauncher.core.design.Og
 import app.oglauncher.core.design.OgTheme
-import app.oglauncher.core.design.tileSurface
 import app.oglauncher.core.design.tilt
 import app.oglauncher.home.R
 import app.oglauncher.home.live.OgNotificationListener
@@ -79,6 +78,7 @@ class SettingsViewModel @Inject constructor(private val repository: SettingsRepo
     fun setLight(light: Boolean) = viewModelScope.launch { repository.setLightTheme(light) }
     fun setMoreTiles(more: Boolean) = viewModelScope.launch { repository.setMoreTiles(more) }
     fun setSoftTiles(on: Boolean) = viewModelScope.launch { repository.setSoftTiles(on) }
+    fun setDarkTiles(on: Boolean) = viewModelScope.launch { repository.setDarkTiles(on) }
     fun setLiveTiles(on: Boolean) = viewModelScope.launch { repository.setLiveTiles(on) }
     fun setHideText(on: Boolean) = viewModelScope.launch { repository.setHideMessageText(on) }
     fun setOwnNavBar(on: Boolean) = viewModelScope.launch { repository.setOwnNavBar(on) }
@@ -98,7 +98,7 @@ class SettingsActivity : ComponentActivity() {
                 isAppearanceLightStatusBars = settings.lightTheme
                 isAppearanceLightNavigationBars = settings.lightTheme
             }
-            OgTheme(Accent.named(settings.accent), settings.lightTheme, settings.softTiles) {
+            OgTheme(Accent.named(settings.accent), settings.lightTheme, settings.softTiles, settings.darkTiles) {
                 SettingsScreen(settings, viewModel)
             }
         }
@@ -126,6 +126,8 @@ private fun SettingsScreen(
         Heading(R.string.accent_colour)
         AccentPicker(Accent.named(settings.accent)) { model.setAccent(it) }
         Toggle(R.string.light_background, settings.lightTheme) { model.setLight(it) }
+        Toggle(R.string.dark_tiles, settings.darkTiles) { model.setDarkTiles(it) }
+        Help(R.string.dark_tiles_help)
         Toggle(R.string.soft_tiles, settings.softTiles) { model.setSoftTiles(it) }
         Toggle(R.string.more_tiles, settings.moreTiles) { model.setMoreTiles(it) }
         Help(R.string.more_tiles_help)
@@ -195,7 +197,7 @@ private fun AccentPicker(current: Accent, onPick: (Accent) -> Unit) {
                         Modifier
                             .tilt()
                             .size(Og.wp(99))
-                            .tileSurface(accent.color)
+                            .background(accent.color, Og.shape)
                             .then(if (accent == current) Modifier.border(Og.wp(5), Og.colors.foreground, Og.shape) else Modifier)
                             .clickable(remember { MutableInteractionSource() }, null) { onPick(accent) }
                             .semantics {

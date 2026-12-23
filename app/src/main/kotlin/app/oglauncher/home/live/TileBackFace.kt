@@ -5,12 +5,6 @@ import android.content.Context
 import android.graphics.ImageDecoder
 import android.net.Uri
 import android.text.format.DateFormat
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -22,7 +16,6 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -32,14 +25,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import app.oglauncher.core.design.MotionSpec
 import app.oglauncher.core.design.Og
 import app.oglauncher.core.domain.usage.UsageSummary
 import app.oglauncher.home.R
@@ -56,8 +47,8 @@ fun TileBackFace(back: TileBack, label: Float, inset: Float, running: Boolean) {
         is TileBack.Music -> {
             back.playing.cover?.let { Cover(it) }
             Column(Modifier.fillMaxSize().padding(Og.wp(inset)), Arrangement.Bottom) {
-                Line(back.playing.title, label, FontWeight.SemiBold)
-                Line(back.playing.artist, label * 0.85f, FontWeight.Normal)
+                Line(back.playing.title, label, FontWeight.SemiBold, Color.White)
+                Line(back.playing.artist, label * 0.85f, FontWeight.Normal, Color.White)
             }
         }
         TileBack.Clock -> {
@@ -72,7 +63,7 @@ fun TileBackFace(back: TileBack, label: Float, inset: Float, running: Boolean) {
             pluralStringResource(R.plurals.unlocks_today, back.today.unlocks, back.today.unlocks),
             label, inset,
         )
-        is TileBack.Photos -> Photos(back.uris, running)
+        is TileBack.Photos -> Photos(back.uris)
     }
 }
 
@@ -80,21 +71,21 @@ fun TileBackFace(back: TileBack, label: Float, inset: Float, running: Boolean) {
 private fun Texts(title: String, text: String, label: Float, inset: Float) {
     Column(Modifier.fillMaxSize().padding(Og.wp(inset))) {
         if (title.isNotBlank()) Line(title, label, FontWeight.SemiBold)
-        BasicText(text, style = Og.text(label * 0.92f, FontWeight.Normal, Color.White), overflow = TextOverflow.Ellipsis)
+        BasicText(text, style = Og.text(label * 0.92f, FontWeight.Normal, Og.colors.onTile), overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
 private fun Big(value: String, caption: String, label: Float, inset: Float) {
     Column(Modifier.fillMaxSize().padding(Og.wp(inset)), Arrangement.Bottom) {
-        BasicText(value, style = Og.text(if (value.length > 5) 32f else 42f, FontWeight.Light, Color.White), maxLines = 1, softWrap = false)
+        BasicText(value, style = Og.text(if (value.length > 5) 32f else 42f, FontWeight.Light, Og.colors.symbol(null)), maxLines = 1, softWrap = false)
         Line(caption, label * 0.88f, FontWeight.Normal)
     }
 }
 
 @Composable
-private fun Line(text: String, size: Float, weight: FontWeight) =
-    BasicText(text, style = Og.text(size, weight, Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
+private fun Line(text: String, size: Float, weight: FontWeight, color: Color = Og.colors.onTile) =
+    BasicText(text, style = Og.text(size, weight, color), maxLines = 1, overflow = TextOverflow.Ellipsis)
 
 @Composable
 private fun Cover(image: ImageBitmap) {
@@ -106,39 +97,13 @@ private fun Cover(image: ImageBitmap) {
 @Composable
 private fun Shade() = Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.4f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.7f))))
 
-/** Chosen pictures, one after another, each drifting slowly upwards. */
+/** One of the chosen pictures, a different one each time the tile turns. Nothing moves, so nothing is redrawn. */
 @Composable
-private fun Photos(uris: List<String>, running: Boolean) {
+private fun Photos(uris: List<String>) {
     val context = LocalContext.current
-    var index by remember(uris) { mutableIntStateOf(0) }
-    LaunchedEffect(uris, running) {
-        while (running && uris.size > 1) {
-            delay(MotionSpec.PHOTO_MS.toLong())
-            index = (index + 1) % uris.size
-        }
-    }
-    val picture by produceState<ImageBitmap?>(null, uris, index) { value = loadPhoto(context, uris[index]) ?: value }
-    val drift = if (running) {
-        rememberInfiniteTransition(label = "drift").animateFloat(
-            -1f, 1f, infiniteRepeatable(tween(MotionSpec.PHOTO_MS, easing = LinearEasing), RepeatMode.Reverse), label = "drift",
-        ).value
-    } else {
-        0f
-    }
-    Box(Modifier.fillMaxSize()) {
-        picture?.let {
-            Image(
-                it, null,
-                Modifier.fillMaxSize().graphicsLayer {
-                    scaleX = 1.12f
-                    scaleY = 1.12f
-                    translationY = drift * size.height * 0.05f
-                },
-                contentScale = ContentScale.Crop,
-            )
-        }
-        Shade()
-    }
+    val uri = remember(uris) { uris.random() }
+    val picture by produceState<ImageBitmap?>(null, uri) { value = loadPhoto(context, uri) }
+    picture?.let { Cover(it) }
 }
 
 private suspend fun loadPhoto(context: Context, uri: String): ImageBitmap? = withContext(Dispatchers.IO) {

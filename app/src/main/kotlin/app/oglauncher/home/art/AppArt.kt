@@ -79,7 +79,7 @@ class AppArtLoader @Inject constructor(
 
     private fun create(app: AppRow): AppArt? {
         val known = roles ?: systemApps.roles().also { roles = it }
-        known[app.packageName]?.let(::symbolFor)?.let { return AppArt.Symbol(it) }
+        known[app.packageName]?.let { return AppArt.Symbol(symbolFor(it)) }
 
         val component = ComponentName(app.packageName, app.activityName)
         val icon = launcherApps.getActivityList(app.packageName, Process.myUserHandle())
@@ -101,7 +101,7 @@ class AppArtLoader @Inject constructor(
     }
 
     @DrawableRes
-    private fun symbolFor(role: SystemRole): Int? = when (role) {
+    private fun symbolFor(role: SystemRole): Int = when (role) {
         SystemRole.PHONE -> R.drawable.ic_og_call
         SystemRole.MESSAGES -> R.drawable.ic_og_chat
         SystemRole.PEOPLE -> R.drawable.ic_og_people
@@ -113,7 +113,10 @@ class AppArtLoader @Inject constructor(
         SystemRole.CLOCK -> R.drawable.ic_og_clock_alarm
         SystemRole.CALCULATOR -> R.drawable.ic_og_calculator
         SystemRole.FILES -> R.drawable.ic_og_folder
-        SystemRole.BROWSER, SystemRole.STORE, SystemRole.MAPS, SystemRole.MUSIC -> null
+        SystemRole.BROWSER -> R.drawable.ic_og_globe
+        SystemRole.STORE -> R.drawable.ic_og_store
+        SystemRole.MAPS -> R.drawable.ic_og_map
+        SystemRole.MUSIC -> R.drawable.ic_og_music
     }
 
     private fun draw(drawable: Drawable, px: Int, scale: Float): Bitmap =

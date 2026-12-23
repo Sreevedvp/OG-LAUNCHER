@@ -16,6 +16,7 @@ import app.oglauncher.core.domain.tiles.TileSize
 import app.oglauncher.home.art.AppArtLoader
 import app.oglauncher.home.live.LiveContent
 import app.oglauncher.home.live.LiveTiles
+import app.oglauncher.home.stats.StatsActivity
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
@@ -82,6 +83,6 @@ class LauncherViewModel @Inject constructor(
     fun refreshUsage() = viewModelScope.launch { usageRepository.refresh() }
     fun pin(app: AppRow) = viewModelScope.launch { tileRepository.pin(app.key) }
     fun unpin(app: AppRow) = viewModelScope.launch { tileRepository.unpin(app.key) }
-    fun resize(tile: StartTile) = viewModelScope.launch { tileRepository.resize(tile.app.key, tile.size.next()) }
+    fun resize(tile: StartTile) = viewModelScope.launch { tileRepository.resize(tile.app.key, tile.size.next(allowHero = tile.app.activityName == StatsActivity::class.java.name)) }
     fun reorder(keys: List<String>) = viewModelScope.launch { tileRepository.reorder(keys) }
 }

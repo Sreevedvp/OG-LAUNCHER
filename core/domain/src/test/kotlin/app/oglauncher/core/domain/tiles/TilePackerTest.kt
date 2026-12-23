@@ -34,8 +34,8 @@ class TilePackerTest {
             val positions = TilePacker.pack(sizes, columns)
             val seen = HashSet<Pair<Int, Int>>()
             sizes.zip(positions).forEach { (size, position) ->
-                assertTrue(position.column >= 0 && position.column + size.columns <= columns)
-                for (row in 0 until size.rows) for (column in 0 until size.columns) {
+                assertTrue(position.column >= 0 && position.column + size.columnsIn(columns) <= columns)
+                for (row in 0 until size.rowsIn(columns)) for (column in 0 until size.columnsIn(columns)) {
                     assertTrue(seen.add(position.column + column to position.row + row))
                 }
             }
@@ -44,8 +44,8 @@ class TilePackerTest {
 
     @Test
     fun `resizing visits every size and returns`() {
-        assertEquals(TileSize.entries.toSet(), setOf(MEDIUM, MEDIUM.next(), MEDIUM.next().next()))
+        assertEquals(TileSize.entries.toSet(), generateSequence(MEDIUM) { it.next(allowHero = true) }.take(4).toSet())
         assertEquals(MEDIUM, MEDIUM.next().next().next())
-        assertEquals(2, TilePacker.rowCount(listOf(WIDE), TilePacker.pack(listOf(WIDE), 4)))
+        assertEquals(2, TilePacker.rowCount(listOf(WIDE), TilePacker.pack(listOf(WIDE), 4), 4))
     }
 }

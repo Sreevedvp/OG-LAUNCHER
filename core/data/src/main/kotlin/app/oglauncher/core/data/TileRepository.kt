@@ -30,9 +30,16 @@ class TileRepository @Inject constructor(
         val small = found.filter { it.second == TileSize.SMALL }
         val dropped = small.drop(if (small.size >= 8) 8 else 4).toSet()
         val rows = (found - dropped).mapIndexed { index, (key, size) -> TileRow(key, size, index) }
-        val stats = apps.firstOrNull { it.activityName.endsWith(".StatsActivity") && it.packageName == systemApps.ownPackage }
-        dao.add(rows + listOfNotNull(stats?.let { TileRow(it.key, TileSize.MEDIUM, rows.size) }))
+        dao.add(rows)
         settings.setStartFilled()
+    }
+
+    /** Puts the big Tally preview at the top, once. People who remove it are not asked again. */
+    internal suspend fun placeHeroOnce(apps: List<AppRow>) {
+        if (settings.heroWasPlaced()) return
+        val tally = apps.firstOrNull { it.packageName == systemApps.ownPackage && it.activityName.endsWith(".StatsActivity") } ?: return
+        dao.placeFirst(TileRow(tally.key, TileSize.HERO, position = 0))
+        settings.setHeroPlaced()
     }
 
     private companion object {

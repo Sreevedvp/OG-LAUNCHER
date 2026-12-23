@@ -18,6 +18,8 @@ data class OgSettings(
     val moreTiles: Boolean = true,
     /** Our own look. Off gives plain square tiles. */
     val softTiles: Boolean = true,
+    /** Dark tiles with coloured symbols. They light far fewer pixels than filled ones. */
+    val darkTiles: Boolean = true,
     val liveTiles: Boolean = true,
     val hideMessageText: Boolean = false,
     val ownNavBar: Boolean = false,
@@ -31,6 +33,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
             lightTheme = it[LIGHT] ?: false,
             moreTiles = it[MORE_TILES] ?: true,
             softTiles = it[SOFT_TILES] ?: true,
+            darkTiles = it[DARK_TILES] ?: true,
             liveTiles = it[LIVE_TILES] ?: true,
             hideMessageText = it[HIDE_TEXT] ?: false,
             ownNavBar = it[OWN_NAV_BAR] ?: false,
@@ -43,12 +46,15 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
     suspend fun setMoreTiles(more: Boolean) = put { it[MORE_TILES] = more }
     suspend fun setSoftTiles(soft: Boolean) = put { it[SOFT_TILES] = soft }
     suspend fun setLiveTiles(live: Boolean) = put { it[LIVE_TILES] = live }
+    suspend fun setDarkTiles(dark: Boolean) = put { it[DARK_TILES] = dark }
     suspend fun setHideMessageText(hide: Boolean) = put { it[HIDE_TEXT] = hide }
     suspend fun setOwnNavBar(own: Boolean) = put { it[OWN_NAV_BAR] = own }
     suspend fun setPhotos(uris: Set<String>) = put { it[PHOTOS] = uris }
 
     internal suspend fun startWasFilled(): Boolean = store.data.first()[START_FILLED] ?: false
     internal suspend fun setStartFilled() = put { it[START_FILLED] = true }
+    internal suspend fun heroWasPlaced(): Boolean = store.data.first()[HERO_PLACED] ?: false
+    internal suspend fun setHeroPlaced() = put { it[HERO_PLACED] = true }
 
     private suspend fun put(change: (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
         store.edit { change(it) }
@@ -64,5 +70,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         val OWN_NAV_BAR = booleanPreferencesKey("own_nav_bar")
         val PHOTOS = stringSetPreferencesKey("photos")
         val START_FILLED = booleanPreferencesKey("start_filled")
+        val HERO_PLACED = booleanPreferencesKey("hero_placed")
+        val DARK_TILES = booleanPreferencesKey("dark_tiles")
     }
 }

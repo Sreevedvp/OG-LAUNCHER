@@ -131,7 +131,7 @@ class StatsActivity : ComponentActivity() {
                 isAppearanceLightNavigationBars = state.settings.lightTheme
             }
             CompositionLocalProvider(LocalAppArt provides viewModel.art) {
-                OgTheme(Accent.named(state.settings.accent), state.settings.lightTheme, state.settings.softTiles) { StatsScreen(state) }
+                OgTheme(Accent.named(state.settings.accent), state.settings.lightTheme, state.settings.softTiles, state.settings.darkTiles) { StatsScreen(state) }
             }
         }
     }
@@ -248,7 +248,7 @@ private fun Bars(values: List<Long>, modifier: Modifier, description: String) {
 private fun AppLine(usage: AppUsage, app: AppRow?, most: Long) {
     Row(Modifier.fillMaxWidth().padding(bottom = Og.wp(14)), verticalAlignment = Alignment.CenterVertically) {
         val art = app?.let { rememberAppArt(it) }
-        Box(Modifier.size(Og.wp(52)).tileSurface(art?.color ?: Og.colors.accent)) { AppSymbol(art, Og.wp(32)) }
+        Box(Modifier.size(Og.wp(52)).tileSurface()) { AppSymbol(art, Og.wp(32)) }
         Column(Modifier.padding(start = Og.wp(16)).weight(1f)) {
             Row {
                 BasicText(app?.label ?: usage.packageName, Modifier.weight(1f), style = Og.text(24f), maxLines = 1, overflow = TextOverflow.Ellipsis)

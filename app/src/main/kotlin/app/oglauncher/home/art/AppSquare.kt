@@ -7,25 +7,25 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
+import app.oglauncher.core.design.Og
 
-private val White = ColorFilter.tint(Color.White)
 
 /** Draws the app's symbol centred in the available space. [symbol] is the symbol's longest side. */
 @Composable
 fun AppSymbol(art: AppArt?, symbol: Dp, modifier: Modifier = Modifier, fillsTile: Boolean = true) {
+    val tint = ColorFilter.tint(Og.colors.symbol(art?.color))
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         when (art) {
-            // Fluent symbols carry a margin inside their own square.
-            is AppArt.Symbol -> Image(painterResource(art.id), null, Modifier.size(symbol * 1.18f), colorFilter = White)
+            // Our symbols carry a small margin inside their own square.
+            is AppArt.Symbol -> Image(painterResource(art.id), null, Modifier.size(symbol * 1.18f), colorFilter = tint)
             is AppArt.Glyph -> Image(
                 art.image, null, Modifier.size(symbol),
-                contentScale = ContentScale.Fit, colorFilter = White, filterQuality = FilterQuality.High,
+                contentScale = ContentScale.Fit, colorFilter = tint, filterQuality = FilterQuality.High,
             )
             is AppArt.Picture -> Image(
                 art.image, null, Modifier.fillMaxSize(),

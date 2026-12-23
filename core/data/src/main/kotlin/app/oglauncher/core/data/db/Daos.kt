@@ -47,6 +47,18 @@ interface TileDao {
     @Query("INSERT OR IGNORE INTO tile (appKey, size, position) SELECT :appKey, :size, COALESCE(MAX(position), 0) + 1 FROM tile")
     suspend fun pin(appKey: String, size: TileSize)
 
+    @Query("UPDATE tile SET position = position + 1")
+    suspend fun shiftAll()
+
+    @Upsert
+    suspend fun put(tile: TileRow)
+
+    @Transaction
+    suspend fun placeFirst(tile: TileRow) {
+        shiftAll()
+        put(tile)
+    }
+
     @Query("DELETE FROM tile WHERE appKey = :appKey")
     suspend fun unpin(appKey: String)
 

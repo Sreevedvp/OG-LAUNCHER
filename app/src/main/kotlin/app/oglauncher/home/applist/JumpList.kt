@@ -21,7 +21,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import app.oglauncher.core.design.MotionSpec
 import app.oglauncher.core.design.Og
@@ -74,13 +73,13 @@ private fun LetterTile(letter: Char, enabled: Boolean, onClick: () -> Unit) {
         Modifier
             .tilt(enabled)
             .size(Og.wp(99))
-            .then(if (enabled) Modifier.tileSurface(Og.colors.accent) else Modifier.background(Og.colors.disabledTile, Og.shape))
+            .then(if (enabled) Modifier.tileSurface() else Modifier.background(Og.colors.disabledTile, Og.shape))
             .clickable(remember { MutableInteractionSource() }, null, enabled = enabled, onClick = onClick),
     ) {
         BasicText(
             letter.toString(),
             Modifier.align(Alignment.BottomStart).padding(start = Og.wp(11), bottom = Og.wp(2)),
-            style = Og.text(48f, color = if (enabled) Color.White else Og.colors.disabledText),
+            style = Og.text(48f, color = if (enabled) Og.colors.symbol(null) else Og.colors.disabledText),
         )
     }
 }

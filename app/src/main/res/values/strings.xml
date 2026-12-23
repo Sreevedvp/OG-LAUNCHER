@@ -7,6 +7,8 @@
     <string name="unpin">Unpin from Start</string>
     <string name="resize">Resize</string>
 
+    <string name="apps_title">apps</string>
+    <string name="letter_rail">Letters. Slide to jump, or tap twice for the letter grid</string>
     <string name="search">Search apps</string>
     <string name="search_hint">search apps</string>
     <string name="nothing_found">no apps found</string>
@@ -30,7 +32,9 @@
     <string name="on">On</string>
     <string name="off">Off</string>
 
-    <string name="soft_tiles">Soft tiles</string>
+    <string name="soft_tiles">Rounded tiles</string>
+    <string name="dark_tiles">Dark tiles</string>
+    <string name="dark_tiles_help">Lights up less of the screen, which saves battery on OLED phones.</string>
     <string name="live_tiles">Live tiles</string>
     <string name="live_tiles_help">Tiles turn over to show the time, battery, photos, music, screen time and new messages.</string>
     <string name="notification_help">To show message counts, messages and music, allow notification access. They stay on this phone and are never saved.</string>
@@ -53,13 +57,18 @@
         <item quantity="other">%d unlocks today</item>
     </plurals>
 
-    <string name="stats_label">OG Stats</string>
-    <string name="stats_header">OG STATS</string>
+    <string name="stats_label">Tally</string>
+    <string name="stats_header">TALLY</string>
     <string name="today">today</string>
     <string name="week">week</string>
     <string name="usage_title">see your screen time</string>
     <string name="usage_help">Allow usage access for OG Launcher to see how long you spend in each app. Everything is kept on this phone.</string>
     <string name="usage_allow">allow usage access</string>
+    <string name="usage_invite">Tap to allow usage access. Your day will show up here.</string>
+    <string name="nothing_yet">nothing used yet today</string>
+    <string name="same_as_yesterday">same as yesterday</string>
+    <string name="less_than_yesterday">%1$s less than yesterday</string>
+    <string name="more_than_yesterday">%1$s more than yesterday</string>
     <string name="hours_chart">Screen time by hour, %1$s in total</string>
     <string name="week_chart">Screen time by day, %1$s on average</string>
     <plurals name="average_over">

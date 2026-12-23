@@ -47,7 +47,6 @@ object MotionSpec {
     const val MOVE_MS = 250
 
     const val FLIP_MS = 850
-    const val PHOTO_MS = 6_000
 }
 
 /** Leans the element towards the finger. Never takes the touch, so taps and scrolling still work. */

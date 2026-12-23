@@ -2,6 +2,7 @@ package app.oglauncher.home
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.PowerManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
@@ -10,6 +11,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -20,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -28,6 +32,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
@@ -69,7 +75,7 @@ class MainActivity : ComponentActivity() {
                 isAppearanceLightNavigationBars = state.settings.lightTheme
             }
             CompositionLocalProvider(LocalAppArt provides viewModel.art) {
-                OgTheme(Accent.named(state.settings.accent), state.settings.lightTheme, state.settings.softTiles) {
+                OgTheme(Accent.named(state.settings.accent), state.settings.lightTheme, state.settings.softTiles, state.settings.darkTiles) {
                     Launcher(state, viewModel, homePresses)
                 }
             }
@@ -84,6 +90,7 @@ class MainActivity : ComponentActivity() {
 
 private const val START = 0
 private const val APPS = 1
+private const val REST_AFTER_MS = 40_000L
 
 @Composable
 private fun Launcher(state: LauncherState, viewModel: LauncherViewModel, homePresses: SharedFlow<Unit>) {
@@ -165,12 +172,26 @@ private fun Launcher(state: LauncherState, viewModel: LauncherViewModel, homePre
     BackHandler { if (pager.currentPage != START) scope.launch { pager.animateScrollToPage(START) } }
     val back = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
 
-    Box(Modifier.fillMaxSize().background(Og.colors.background).revealFromBottom(ownNavBar) { navBar = true }) {
+    // Live tiles rest when nobody has touched the phone for a while, or when it is saving power.
+    var touches by remember { mutableIntStateOf(0) }
+    var awake by remember { mutableStateOf(true) }
+    LaunchedEffect(touches, resumed) {
+        awake = resumed && !context.getSystemService(PowerManager::class.java).isPowerSaveMode
+        delay(REST_AFTER_MS)
+        awake = false
+    }
+
+    Box(
+        Modifier.fillMaxSize().background(Og.colors.background)
+            .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial); touches++ } }
+            .revealFromBottom(ownNavBar) { navBar = true },
+    ) {
         HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1) { page ->
             when (page) {
                 START -> StartScreen(
                     state, live,
                     active = resumed && pager.currentPage == START && !turnstile.isAway,
+                    awake = awake,
                     startScroll, editing, { editing = it }, turnstile,
                     onOpen = ::open,
                     onUnpin = { viewModel.unpin(it) },

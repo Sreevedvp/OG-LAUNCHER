@@ -62,6 +62,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.round
+import androidx.compose.ui.preferredFrameRate
 import androidx.compose.ui.zIndex
 import app.oglauncher.core.data.db.AppRow
 import app.oglauncher.core.design.MotionSpec
@@ -82,6 +83,7 @@ import app.oglauncher.home.art.AppArt
 import app.oglauncher.home.art.AppSymbol
 import app.oglauncher.home.art.rememberAppArt
 import app.oglauncher.home.live.LiveContent
+import app.oglauncher.home.live.TallyHero
 import app.oglauncher.home.live.TileBack
 import app.oglauncher.home.live.TileBackFace
 import kotlin.random.Random
@@ -89,7 +91,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Tile grid sizes in Windows Phone units, measured from real 768 x 1280 screenshots. */
-private class GridMetrics(columns: Int) {
+private class GridMetrics(val columns: Int) {
     val margin = if (columns == 6) 13f else 24f
     val gap = 12f
     val cell = (480f - 2 * margin - (columns - 1) * gap) / columns
@@ -106,6 +108,8 @@ fun StartScreen(
     live: LiveContent,
     /** Start is in view and nothing covers it. Live tiles rest otherwise. */
     active: Boolean,
+    /** Someone touched the phone recently and it is not saving power. Tiles hold still otherwise. */
+    awake: Boolean,
     scroll: ScrollState,
     editing: String?,
     onEdit: (String?) -> Unit,
@@ -128,9 +132,10 @@ fun StartScreen(
     val byKey = remember(state.tiles) { state.tiles.associateBy { it.app.key } }
     val tiles = order.mapNotNull(byKey::get)
     val positions = remember(tiles, state.columns) { TilePacker.pack(tiles.map { it.size }, state.columns) }
-    val rows = TilePacker.rowCount(tiles.map { it.size }, positions)
+    val rows = TilePacker.rowCount(tiles.map { it.size }, positions, state.columns)
+    val byPackage = remember(state.apps) { state.apps.associateBy { it.packageName } }
 
-    val turned = rememberTurnedTiles(tiles, live, active && editing == null)
+    val turned = rememberTurnedTiles(tiles, live, awake && active && editing == null)
     val density = LocalDensity.current
     val stepPx = with(density) { Og.wp(metrics.offset(1)).toPx() }
     val scope = rememberCoroutineScope()
@@ -160,10 +165,11 @@ fun StartScreen(
                         tile = tile,
                         position = position,
                         metrics = metrics,
+                        hero = { TallyHero(live.tally, byPackage::get) },
                         editing = editing,
                         turnstile = turnstile,
                         firstVisibleRow = { (scroll.value / stepPx).toInt() },
-                        back = live.backFor(tile.app)?.takeIf { tile.size != TileSize.SMALL },
+                        back = live.backFor(tile.app)?.takeIf { tile.size == TileSize.MEDIUM || tile.size == TileSize.WIDE },
                         count = live.counts[tile.app.packageName] ?: 0,
                         isTurned = tile.app.key in turned,
                         running = active,
@@ -179,11 +185,11 @@ fun StartScreen(
                             val column = (center.x / stepPx).toInt()
                             val row = (center.y / stepPx).toInt()
                             val target = currentLayout.firstOrNull { (other, at) ->
-                                column in at.column until at.column + other.size.columns && row in at.row until at.row + other.size.rows
+                                column in at.column until at.column + other.size.columnsIn(state.columns) && row in at.row until at.row + other.size.rowsIn(state.columns)
                             }?.first?.app?.key
                             if (target != null && target != tile.app.key) {
                                 draft = TileOrder.move(currentOrder, tile.app.key, target)
-                            } else if (target == null && row >= currentLayout.maxOf { (other, at) -> at.row + other.size.rows }) {
+                            } else if (target == null && row >= currentLayout.maxOf { (other, at) -> at.row + other.size.rowsIn(state.columns) }) {
                                 draft = currentOrder - tile.app.key + tile.app.key
                             }
                             // Near the top or bottom edge, bring more tiles into view.
@@ -223,12 +229,12 @@ fun StartScreen(
 private fun rememberTurnedTiles(tiles: List<StartTile>, live: LiveContent, running: Boolean): Set<String> {
     var turned by remember { mutableStateOf(emptySet<String>()) }
     val candidates by rememberUpdatedState(
-        tiles.filter { it.size != TileSize.SMALL && live.backFor(it.app) != null }.map { it.app.key },
+        tiles.filter { (it.size == TileSize.MEDIUM || it.size == TileSize.WIDE) && live.backFor(it.app) != null }.map { it.app.key },
     )
     LaunchedEffect(running) {
         val resting = ArrayDeque<String>()
         while (running) {
-            delay(Random.nextLong(1_800, 4_200))
+            delay(Random.nextLong(7_000, 13_000))
             turned = turned intersect candidates.toSet()
             val next = candidates.filter { it !in resting }.randomOrNull() ?: candidates.randomOrNull() ?: continue
             turned = if (next in turned) turned - next else turned + next
@@ -251,6 +257,7 @@ private fun Tile(
     count: Int,
     isTurned: Boolean,
     running: Boolean,
+    hero: @Composable () -> Unit,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onDrag: (Offset) -> Unit,
@@ -262,8 +269,8 @@ private fun Tile(
     val move = tween<Dp>(MotionSpec.MOVE_MS, easing = MotionSpec.EaseOut)
     val x by animateDpAsState(Og.wp(metrics.offset(position.column)), move, label = "x")
     val y by animateDpAsState(Og.wp(metrics.offset(position.row)), move, label = "y")
-    val width by animateDpAsState(Og.wp(metrics.span(tile.size.columns)), move, label = "width")
-    val height by animateDpAsState(Og.wp(metrics.span(tile.size.rows)), move, label = "height")
+    val width by animateDpAsState(Og.wp(metrics.span(tile.size.columnsIn(metrics.columns))), move, label = "width")
+    val height by animateDpAsState(Og.wp(metrics.span(tile.size.rowsIn(metrics.columns))), move, label = "height")
 
     val selected = editing == tile.app.key
     val away = tween<Float>(MotionSpec.MOVE_MS, easing = MotionSpec.EaseOut)
@@ -324,12 +331,14 @@ private fun Tile(
                 },
         ) {
             TurningTile(isTurned && back != null, {
-                Box(Modifier.fillMaxSize().tileSurface(art?.color ?: Og.colors.accent)) { TileFace(tile, art, metrics, count) }
+                Box(Modifier.fillMaxSize().tileSurface()) {
+                    if (tile.size == TileSize.HERO) hero() else TileFace(tile, art, metrics, count)
+                }
             }) {
-                Box(Modifier.fillMaxSize().tileSurface(art?.color ?: Og.colors.accent)) {
+                Box(Modifier.fillMaxSize().tileSurface()) {
                     if (back != null) {
                         TileBackFace(back, metrics.label, metrics.inset, running)
-                        if (back is TileBack.Photos) Name(tile, metrics)
+                        if (back is TileBack.Photos) Name(tile, metrics, Color.White)
                     }
                 }
             }
@@ -344,7 +353,8 @@ private fun TurningTile(turned: Boolean, front: @Composable () -> Unit, back: @C
     val angle by animateFloatAsState(if (turned) 180f else 0f, tween(MotionSpec.FLIP_MS, easing = EaseOutCubic), label = "flip")
     val showBack by remember { derivedStateOf { angle > 90f } }
     Box(
-        Modifier.fillMaxSize().graphicsLayer {
+        // 60 frames a second is plenty for a card turning; more would only cost battery.
+        Modifier.preferredFrameRate(60f).fillMaxSize().graphicsLayer {
             rotationX = if (showBack) angle - 180f else angle
             cameraDistance = 14f
         },
@@ -357,17 +367,17 @@ private fun BoxScope.TileFace(tile: StartTile, art: AppArt?, metrics: GridMetric
     if (tile.showsDate && !small) {
         DateFace(tile.size, metrics)
     } else {
-        AppSymbol(art, Og.wp(metrics.span(tile.size.rows) * if (small) 0.5f else 0.37f), fillsTile = tile.size != TileSize.WIDE)
+        AppSymbol(art, Og.wp(metrics.span(tile.size.rowsIn(metrics.columns)) * if (small) 0.5f else 0.37f), fillsTile = tile.size != TileSize.WIDE)
     }
     if (count > 0) Count(count, small, metrics)
     if (!small && !(art is AppArt.Picture && tile.size == TileSize.MEDIUM)) Name(tile, metrics)
 }
 
 @Composable
-private fun BoxScope.Name(tile: StartTile, metrics: GridMetrics) = BasicText(
+private fun BoxScope.Name(tile: StartTile, metrics: GridMetrics, color: Color = Og.colors.onTile) = BasicText(
     tile.app.label,
     Modifier.align(Alignment.BottomStart).padding(start = Og.wp(metrics.inset), end = Og.wp(metrics.inset), bottom = Og.wp(metrics.inset * 0.9f)),
-    style = Og.text(metrics.label, FontWeight.SemiBold, Color.White),
+    style = Og.text(metrics.label, FontWeight.SemiBold, color),
     maxLines = 1,
     overflow = TextOverflow.Clip,
     softWrap = false,
@@ -382,11 +392,11 @@ private fun BoxScope.Count(count: Int, small: Boolean, metrics: GridMetrics) {
             .align(Alignment.TopEnd)
             .padding(top = edge, end = edge)
             .defaultMinSize(minWidth = Og.wp(if (small) 21 else 27))
-            .background(Color.White, CircleShape)
+            .background(if (Og.colors.dark) Og.colors.accent else Color.White, CircleShape)
             .padding(horizontal = Og.wp(5)),
         Alignment.Center,
     ) {
-        BasicText(if (count > 99) "99" else count.toString(), style = Og.text(if (small) 14f else 18f, FontWeight.Bold, Color(0xFF1A1A1A)))
+        BasicText(if (count > 99) "99" else count.toString(), style = Og.text(if (small) 14f else 18f, FontWeight.Bold, if (Og.colors.dark) Color.White else Color(0xFF1A1A1A)))
     }
 }
 
@@ -398,9 +408,9 @@ private fun BoxScope.DateFace(size: TileSize, metrics: GridMetrics) {
         BasicText(
             today.weekday,
             Modifier.alignByBaseline().padding(end = Og.wp(6)),
-            style = Og.text(metrics.label, FontWeight.SemiBold, Color.White),
+            style = Og.text(metrics.label, FontWeight.SemiBold, Og.colors.onTile),
         )
-        BasicText(today.day, Modifier.alignByBaseline(), style = Og.text(large, FontWeight.SemiBold, Color.White).copy(letterSpacing = (-0.05).em))
+        BasicText(today.day, Modifier.alignByBaseline(), style = Og.text(large, FontWeight.SemiBold, Og.colors.symbol(null)).copy(letterSpacing = (-0.05).em))
     }
 }
 
@@ -429,7 +439,7 @@ private fun Badge(icon: Int, description: String, onClick: () -> Unit, modifier:
 
 /** The outlined round button used across Windows Phone. */
 @Composable
-fun CircleButton(icon: Int, description: String, onClick: () -> Unit, modifier: Modifier = Modifier, mirrored: Boolean = false) {
+fun CircleButton(icon: Int, description: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
         modifier
             .size(Og.wp(42))
@@ -438,6 +448,6 @@ fun CircleButton(icon: Int, description: String, onClick: () -> Unit, modifier: 
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
-        Image(painterResource(icon), null, Modifier.size(Og.wp(25)).graphicsLayer { scaleX = if (mirrored) -1f else 1f }, colorFilter = ColorFilter.tint(Og.colors.foreground))
+        Image(painterResource(icon), null, Modifier.size(Og.wp(23)), colorFilter = ColorFilter.tint(Og.colors.foreground))
     }
 }

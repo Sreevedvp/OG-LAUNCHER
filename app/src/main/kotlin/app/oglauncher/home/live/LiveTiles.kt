@@ -38,8 +38,17 @@ sealed interface TileBack {
     data class Photos(val uris: List<String>) : TileBack
 }
 
+/** Today so far, and yesterday to compare it with. */
 @Immutable
-data class LiveContent(val backs: Map<String, TileBack> = emptyMap(), val counts: Map<String, Int> = emptyMap()) {
+data class Tally(val today: DayUsage, val yesterday: DayUsage?)
+
+@Immutable
+data class LiveContent(
+    val backs: Map<String, TileBack> = emptyMap(),
+    val counts: Map<String, Int> = emptyMap(),
+    /** Null until usage access is allowed. */
+    val tally: Tally? = null,
+) {
     /** Our own package has two icons; only Stats shows screen time. */
     fun backFor(app: AppRow): TileBack? = backs[app.packageName]?.takeUnless { it is TileBack.ScreenTime && app.activityName != StatsActivity::class.java.name }
 }
@@ -55,28 +64,28 @@ class LiveTiles @Inject constructor(
     private val inputs = combine(store.news, store.playing, battery(), ::Triple)
 
     val content: Flow<LiveContent> = combine(inputs, settings.settings, usage.today()) { (news, playing, battery), options, today ->
-        if (options.liveTiles) build(news, playing, battery, options, today) else LiveContent()
+        if (options.liveTiles) build(news, playing, battery, options, today) else LiveContent(tally = today)
     }.distinctUntilChanged()
 
-    private fun build(news: Map<String, AppNews>, playing: NowPlaying?, battery: TileBack.Battery?, options: OgSettings, today: DayUsage?): LiveContent {
+    private fun build(news: Map<String, AppNews>, playing: NowPlaying?, battery: TileBack.Battery?, options: OgSettings, today: Tally?): LiveContent {
         val backs = HashMap<String, TileBack>()
         systemApps.packageFor(SystemRole.CLOCK)?.let { backs[it] = TileBack.Clock }
         battery?.let { value -> systemApps.packageFor(SystemRole.SETTINGS)?.let { backs[it] = value } }
         if (options.photos.isNotEmpty()) {
             systemApps.packageFor(SystemRole.PHOTOS)?.let { backs[it] = TileBack.Photos(options.photos.sorted()) }
         }
-        if (today != null) backs[context.packageName] = TileBack.ScreenTime(today)
+        if (today != null) backs[context.packageName] = TileBack.ScreenTime(today.today)
         // Anything new matters more than an app's everyday face.
         if (!options.hideMessageText) {
             news.forEach { (name, item) -> if (item.title.isNotBlank() || item.text.isNotBlank()) backs[name] = TileBack.Message(item.title, item.text) }
         }
         playing?.let { backs[it.packageName] = TileBack.Music(it) }
-        return LiveContent(backs, news.mapValues { it.value.count })
+        return LiveContent(backs, news.mapValues { it.value.count }, today)
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private fun UsageRepository.today(): Flow<DayUsage?> = dates().flatMapLatest { days(it, it) }.map { days ->
-        days.lastOrNull()?.takeIf { isAllowed() }
+    private fun UsageRepository.today(): Flow<Tally?> = dates().flatMapLatest { days(it.minusDays(1), it) }.map { days ->
+        if (isAllowed()) Tally(today = days.last(), yesterday = days.first().takeIf { it.millis > 0 }) else null
     }.onStart { emit(null) }
 
     /** Emits today, then again at midnight or when the clock is changed. */

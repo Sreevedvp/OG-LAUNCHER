@@ -46,6 +46,7 @@ class AppRepository @Inject constructor(
                 if (apps.isNotEmpty()) {
                     dao.sync(apps, now)
                     tiles.fillStartOnce(apps)
+                    tiles.placeHeroOnce(apps)
                 }
             }
         }
