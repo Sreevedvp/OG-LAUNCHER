@@ -82,6 +82,8 @@ import app.oglauncher.core.design.OgTheme
 import app.oglauncher.core.design.TileStyle
 import app.oglauncher.core.design.R as DesignR
 import app.oglauncher.core.design.tileSurface
+import app.oglauncher.core.design.OnBlock
+import app.oglauncher.core.design.block
 import app.oglauncher.core.design.tilt
 import app.oglauncher.core.domain.apps.AppIndex
 import app.oglauncher.core.domain.limits.LimitStage
@@ -321,13 +323,13 @@ private fun Need(text: Int, onClick: () -> Unit) {
 }
 
 @Composable
-private fun CheckLine(app: AppRow, on: Boolean, onChange: (Boolean) -> Unit) {
+fun CheckLine(app: AppRow, on: Boolean, onChange: (Boolean) -> Unit) {
     val art = rememberAppArt(app)
     Row(
         Modifier.fillMaxWidth().toggleable(on, remember { MutableInteractionSource() }, null, role = Role.Checkbox, onValueChange = onChange).padding(bottom = Og.wp(12)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(Og.wp(52)).tileSurface()) { AppSymbol(art, Og.wp(32)) }
+        OnBlock { Box(Modifier.size(Og.wp(52)).block(art?.block)) { AppSymbol(art, Og.wp(32)) } }
         BasicText(app.label, Modifier.weight(1f).padding(horizontal = Og.wp(16)), style = Og.text(26f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Box(
             Modifier.size(Og.wp(30)).clip(Og.shape).then(if (on) Modifier.background(Og.colors.accent) else Modifier.border(Og.wp(2.5f), Og.colors.subtle, Og.shape)),

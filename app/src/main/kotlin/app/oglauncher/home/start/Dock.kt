@@ -7,7 +7,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -28,11 +27,11 @@ import app.oglauncher.core.design.R as DesignR
 import app.oglauncher.core.design.tilt
 import app.oglauncher.home.R
 
-/** Always at the thumb: lock mode, the hub and all apps. */
+/** Waits at the end of Start: lock mode, the hub and all apps. */
 @Composable
 fun Dock(onLock: () -> Unit, onHub: () -> Unit, onApps: () -> Unit, modifier: Modifier = Modifier) {
     Row(
-        modifier.navigationBarsPadding().padding(bottom = 10.dp).background(if (Og.colors.light) Color(0xFFE2E2E6) else Color(0xFF1C1C21), CircleShape).padding(6.dp),
+        modifier.background(if (Og.colors.light) Color(0xFFE2E2E6) else Color(0xFF1C1C21), CircleShape).padding(6.dp),
         Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
     ) {
         DockButton(DesignR.drawable.ic_og_lock, R.string.lock_mode, Color.White, Og.colors.accent, onLock)

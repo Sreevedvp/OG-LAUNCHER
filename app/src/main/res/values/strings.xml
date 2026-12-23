@@ -40,7 +40,9 @@
     <string name="style_accent">one colour</string>
     <string name="lock_mode">lock mode</string>
     <string name="lock_mode_help">Only calls and the apps you allow. Black screen, plain text, less battery.</string>
-    <string name="choose_allowed">choose allowed apps</string>
+    <string name="add_apps">add apps</string>
+    <string name="lock_apps_none">Phone and clock only</string>
+    <string name="done">done</string>
     <string name="live_tiles">Live tiles</string>
     <string name="live_tiles_help">Tiles turn over to show the time, battery, photos, music, screen time and new messages.</string>
     <string name="notification_help">To show message counts, messages and music, allow notification access. They stay on this phone and are never saved.</string>
@@ -50,7 +52,7 @@
     <string name="choose_photos">choose photos for the photos tile</string>
     <string name="change_photos">change photos (%1$d chosen)</string>
     <string name="own_nav_bar">OG hub</string>
-    <string name="own_nav_bar_help">Optional. Replaces the status bar on Start with a panel for the time, battery, switches and notifications. Pull down on Start to open it. If your phone uses navigation buttons, you can also swipe up from the bottom edge.</string>
+    <string name="own_nav_bar_help">Optional. Pull down on Start to open a panel with the time, battery, switches and notifications. The status bar stays. If your phone uses navigation buttons, they hide on Start and you swipe up from the bottom edge instead.</string>
     <string name="notifications">notifications</string>
     <string name="no_notifications">all caught up</string>
     <string name="clear_all">clear all</string>

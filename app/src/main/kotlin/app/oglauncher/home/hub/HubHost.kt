@@ -36,8 +36,8 @@ fun Modifier.belowCamera(): Modifier =
     windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top))
 
 /**
- * Hides Android's status bar around [content] and puts the hub in its place. With button navigation the
- * navigation bar goes too, and the hub also opens with a swipe up from the bottom edge.
+ * Puts the hub over [content]. Android's status bar stays. With button navigation the
+ * navigation bar gives way to the hub, which then also opens with a swipe up from the bottom edge.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -55,13 +55,14 @@ fun HubHost(
     val window = LocalActivity.current?.window
     // With gestures the bottom edge belongs to Android: a swipe there goes Home. We leave it alone.
     val gestures = WindowInsets.tappableElementIgnoringVisibility.getBottom(LocalDensity.current) == 0
-    val hidden = if (gestures) WindowInsetsCompat.Type.statusBars() else WindowInsetsCompat.Type.systemBars()
+    // The status bar always stays.
+    val hidden = WindowInsetsCompat.Type.navigationBars()
     LifecycleResumeEffect(enabled, window, gestures) {
         window?.let {
             val bars = WindowCompat.getInsetsController(it, it.decorView)
             bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             bars.show(WindowInsetsCompat.Type.systemBars())
-            if (enabled) bars.hide(hidden)
+            if (enabled && !gestures) bars.hide(hidden)
         }
 
         onPauseOrDispose { onOpen(false) }
@@ -74,7 +75,7 @@ fun HubHost(
             delay(60)
             bars.show(WindowInsetsCompat.Type.systemBars())
             delay(60)
-            bars.hide(WindowInsetsCompat.Type.systemBars())
+            bars.hide(hidden)
         }
     }
     Box(

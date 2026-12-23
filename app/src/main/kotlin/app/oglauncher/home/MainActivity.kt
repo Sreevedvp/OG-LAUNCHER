@@ -11,7 +11,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
@@ -27,7 +26,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -222,8 +220,7 @@ private fun Launcher(state: LauncherState, viewModel: LauncherViewModel, homePre
             beyondViewportPageCount = 1,
         ) { page ->
             when (page) {
-                START -> Box(Modifier.fillMaxSize()) {
-                    StartScreen(
+                START -> StartScreen(
                     state, live,
                     active = resumed && pager.currentPage == START && !turnstile.isAway && !hub,
                     awake = awake,
@@ -232,11 +229,8 @@ private fun Launcher(state: LauncherState, viewModel: LauncherViewModel, homePre
                     onUnpin = { viewModel.unpin(it) },
                     onResize = { viewModel.resize(it) },
                     onReorder = { viewModel.reorder(it) },
-
-                    )
-                    if (editing == null && !turnstile.isAway) {
-                        Dock({ lockSheet = true }, { hub = true }, { scope.launch { pager.animateScrollToPage(APPS) } }, Modifier.align(Alignment.BottomCenter))
-                    }
+                ) {
+                    Dock({ lockSheet = true }, { hub = true }, { scope.launch { pager.animateScrollToPage(APPS) } })
                 }
                 APPS -> AppListScreen(
                     state, list, turnstile,

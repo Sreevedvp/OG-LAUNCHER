@@ -119,6 +119,8 @@ fun StartScreen(
     onResize: (StartTile) -> Unit,
     onReorder: (List<String>) -> Unit,
     modifier: Modifier = Modifier,
+    /** Comes after the last tile. */
+    footer: @Composable () -> Unit,
 ) {
     val metrics = remember(state.columns) { GridMetrics(state.columns) }
     BackHandler(enabled = editing != null) { onEdit(null) }
@@ -210,8 +212,9 @@ fun StartScreen(
                 }
             }
         }
-        // Room for the dock.
-        Spacer(Modifier.navigationBarsPadding().height(Og.wp(96)))
+        Spacer(Modifier.height(Og.wp(28)))
+        footer()
+        Spacer(Modifier.navigationBarsPadding().height(Og.wp(14)))
     }
 }
 
