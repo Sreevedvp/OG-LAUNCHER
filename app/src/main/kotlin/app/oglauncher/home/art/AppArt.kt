@@ -1,0 +1,186 @@
+package app.oglauncher.home.art
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.pm.LauncherApps
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color as AndroidColor
+import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.Drawable
+import android.os.Build
+import android.os.Process
+import android.util.LruCache
+import androidx.annotation.DrawableRes
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import app.oglauncher.core.data.SystemApps
+import app.oglauncher.core.data.SystemRole
+import app.oglauncher.core.data.db.AppRow
+import app.oglauncher.core.design.R
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** How an app is drawn on a tile. [color] null means the user's accent. */
+sealed interface AppArt {
+    val color: Color?
+
+    /** One of our own white symbols, for everyday apps. */
+    data class Symbol(@param:DrawableRes val id: Int) : AppArt {
+        override val color: Color? = null
+    }
+
+    /** The app's own single-colour icon, drawn white. */
+    data class Glyph(val image: ImageBitmap, override val color: Color?) : AppArt
+
+    /** Full-bleed colour artwork, as third-party tiles had. */
+    data class Picture(val image: ImageBitmap) : AppArt {
+        override val color: Color? = null
+    }
+
+    /** An old-style icon that does not fill its square. */
+    data class Icon(val image: ImageBitmap) : AppArt {
+        override val color: Color? = null
+    }
+}
+
+@Singleton
+class AppArtLoader @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val systemApps: SystemApps,
+) {
+    private val launcherApps = context.getSystemService(LauncherApps::class.java)
+    private val cache = LruCache<String, AppArt>(150)
+
+    @Volatile
+    private var roles: Map<String, SystemRole>? = null
+
+    private fun cacheKey(app: AppRow) = app.key
+
+    fun cached(app: AppRow): AppArt? = cache[cacheKey(app)]
+
+    /** Call when apps change, so updated icons and new default apps show up. */
+    fun refresh() {
+        roles = null
+        cache.evictAll()
+    }
+
+    suspend fun load(app: AppRow): AppArt? = cached(app) ?: withContext(Dispatchers.Default) {
+        runCatching { create(app) }.getOrNull()?.also { cache.put(cacheKey(app), it) }
+    }
+
+    private fun create(app: AppRow): AppArt? {
+        val known = roles ?: systemApps.roles().also { roles = it }
+        known[app.packageName]?.let(::symbolFor)?.let { return AppArt.Symbol(it) }
+
+        val component = ComponentName(app.packageName, app.activityName)
+        val icon = launcherApps.getActivityList(app.packageName, Process.myUserHandle())
+            .firstOrNull { it.componentName == component }
+            ?.getIcon(0) ?: return null
+        if (icon !is AdaptiveIconDrawable) return AppArt.Icon(draw(icon, ICON_PX, 1f).asImageBitmap())
+
+        val mono = if (Build.VERSION.SDK_INT >= 33) icon.monochrome else null
+        if (mono != null) {
+            trim(draw(mono, GLYPH_PX, 1f))?.let {
+                return AppArt.Glyph(it.asImageBitmap(), icon.background?.let(::brandColor))
+            }
+        }
+        val picture = Bitmap.createBitmap(ICON_PX, ICON_PX, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(picture)
+        // Adaptive icons carry artwork beyond their visible 72 of 108 units.
+        listOfNotNull(icon.background, icon.foreground).forEach { drawInto(canvas, it, ICON_PX, 108f / 72f) }
+        return AppArt.Picture(picture.asImageBitmap())
+    }
+
+    @DrawableRes
+    private fun symbolFor(role: SystemRole): Int? = when (role) {
+        SystemRole.PHONE -> R.drawable.ic_og_call
+        SystemRole.MESSAGES -> R.drawable.ic_og_chat
+        SystemRole.PEOPLE -> R.drawable.ic_og_people
+        SystemRole.CALENDAR -> R.drawable.ic_og_calendar_ltr
+        SystemRole.PHOTOS -> R.drawable.ic_og_image
+        SystemRole.CAMERA -> R.drawable.ic_og_camera
+        SystemRole.MAIL -> R.drawable.ic_og_mail
+        SystemRole.SETTINGS -> R.drawable.ic_og_settings
+        SystemRole.CLOCK -> R.drawable.ic_og_clock_alarm
+        SystemRole.CALCULATOR -> R.drawable.ic_og_calculator
+        SystemRole.FILES -> R.drawable.ic_og_folder
+        SystemRole.BROWSER, SystemRole.STORE, SystemRole.MAPS, SystemRole.MUSIC -> null
+    }
+
+    private fun draw(drawable: Drawable, px: Int, scale: Float): Bitmap =
+        Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888).also { drawInto(Canvas(it), drawable, px, scale) }
+
+    private fun drawInto(canvas: Canvas, drawable: Drawable, px: Int, scale: Float) {
+        val extra = ((px * scale - px) / 2).toInt()
+        drawable.setBounds(-extra, -extra, px + extra, px + extra)
+        drawable.draw(canvas)
+    }
+
+    /** Cuts away empty space so every symbol can be drawn the same size. */
+    private fun trim(source: Bitmap): Bitmap? {
+        val width = source.width
+        val pixels = IntArray(width * source.height)
+        source.getPixels(pixels, 0, width, 0, 0, width, source.height)
+        var left = width
+        var top = source.height
+        var right = -1
+        var bottom = -1
+        pixels.forEachIndexed { index, pixel ->
+            if (AndroidColor.alpha(pixel) > 24) {
+                val x = index % width
+                val y = index / width
+                if (x < left) left = x
+                if (x > right) right = x
+                if (y < top) top = y
+                if (y > bottom) bottom = y
+            }
+        }
+        if (right < left || bottom < top) return null
+        return Bitmap.createBitmap(source, left, top, right - left + 1, bottom - top + 1)
+    }
+
+    /** A strong background colour becomes the tile colour. White and grey fall back to the accent. */
+    private fun brandColor(background: Drawable): Color? {
+        val sample = draw(background, 8, 1f)
+        var r = 0
+        var g = 0
+        var b = 0
+        for (x in 0 until 8) for (y in 0 until 8) {
+            val pixel = sample.getPixel(x, y)
+            if (AndroidColor.alpha(pixel) < 200) return null
+            r += AndroidColor.red(pixel)
+            g += AndroidColor.green(pixel)
+            b += AndroidColor.blue(pixel)
+        }
+        val average = AndroidColor.rgb(r / 64, g / 64, b / 64)
+        val hsv = FloatArray(3).also { AndroidColor.colorToHSV(average, it) }
+        return when {
+            hsv[2] < 0.2f -> Color(0xFF1F1F1F)
+            hsv[1] > 0.4f -> Color(average)
+            else -> null
+        }
+    }
+
+    private companion object {
+        const val ICON_PX = 288
+        const val GLYPH_PX = 432
+    }
+}
+
+val LocalAppArt = staticCompositionLocalOf<AppArtLoader> { error("No art loader") }
+
+@Composable
+fun rememberAppArt(app: AppRow): AppArt? {
+    val loader = LocalAppArt.current
+    val art by produceState(loader.cached(app), app) { value = loader.load(app) }
+    return art
+}

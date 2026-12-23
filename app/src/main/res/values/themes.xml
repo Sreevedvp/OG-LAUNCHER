@@ -2,4 +2,9 @@
     <style name="Theme.Og" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@android:color/black</item>
     </style>
+
+    <!-- Marks the window as a home screen, so Android uses its gentler home transition. -->
+    <style name="Theme.Og.Home">
+        <item name="android:windowShowWallpaper">true</item>
+    </style>
 </resources>

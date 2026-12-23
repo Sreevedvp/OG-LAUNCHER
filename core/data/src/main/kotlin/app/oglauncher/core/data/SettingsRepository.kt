@@ -1,0 +1,46 @@
+package app.oglauncher.core.data
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import javax.inject.Inject
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+
+data class OgSettings(
+    val accent: String? = null,
+    val lightTheme: Boolean = false,
+    /** Six columns, as on large Lumias. Off gives the classic four. */
+    val moreTiles: Boolean = true,
+)
+
+class SettingsRepository @Inject constructor(private val store: DataStore<Preferences>) {
+    val settings: Flow<OgSettings> = store.data.map {
+        OgSettings(
+            accent = it[ACCENT],
+            lightTheme = it[LIGHT] ?: false,
+            moreTiles = it[MORE_TILES] ?: true,
+        )
+    }
+
+    suspend fun setAccent(name: String) = put { it[ACCENT] = name }
+    suspend fun setLightTheme(light: Boolean) = put { it[LIGHT] = light }
+    suspend fun setMoreTiles(more: Boolean) = put { it[MORE_TILES] = more }
+
+    internal suspend fun startWasFilled(): Boolean = store.data.first()[START_FILLED] ?: false
+    internal suspend fun setStartFilled() = put { it[START_FILLED] = true }
+
+    private suspend fun put(change: (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
+        store.edit { change(it) }
+    }
+
+    private companion object {
+        val ACCENT = stringPreferencesKey("accent")
+        val LIGHT = booleanPreferencesKey("light_theme")
+        val MORE_TILES = booleanPreferencesKey("more_tiles")
+        val START_FILLED = booleanPreferencesKey("start_filled")
+    }
+}

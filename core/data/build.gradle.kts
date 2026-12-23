@@ -25,6 +25,8 @@ room3 {
 dependencies {
     implementation(libs.room.runtime)
     implementation(libs.sqlite.bundled)
+    implementation(libs.androidx.datastore)
+    api(project(":core:domain"))
     ksp(libs.room.compiler)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)

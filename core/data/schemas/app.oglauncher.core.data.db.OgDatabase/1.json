@@ -2,47 +2,95 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "63fb369c4b502bd774dce32af36365b8",
+    "identityHash": "be2cbb2db45c11ad564d510b7d571736",
     "entities": [
       {
-        "tableName": "ingest_state",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `lastEventAt` INTEGER NOT NULL, `lastRunAt` INTEGER NOT NULL, `lastError` TEXT, PRIMARY KEY(`source`))",
+        "tableName": "app",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`key` TEXT NOT NULL, `packageName` TEXT NOT NULL, `activityName` TEXT NOT NULL, `label` TEXT NOT NULL, `isSystem` INTEGER NOT NULL, `installedAt` INTEGER NOT NULL, `removedAt` INTEGER, PRIMARY KEY(`key`))",
         "fields": [
           {
-            "fieldPath": "source",
-            "columnName": "source",
+            "fieldPath": "key",
+            "columnName": "key",
             "affinity": "TEXT",
             "notNull": true
           },
           {
-            "fieldPath": "lastEventAt",
-            "columnName": "lastEventAt",
+            "fieldPath": "packageName",
+            "columnName": "packageName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "activityName",
+            "columnName": "activityName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "label",
+            "columnName": "label",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isSystem",
+            "columnName": "isSystem",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
-            "fieldPath": "lastRunAt",
-            "columnName": "lastRunAt",
+            "fieldPath": "installedAt",
+            "columnName": "installedAt",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
-            "fieldPath": "lastError",
-            "columnName": "lastError",
-            "affinity": "TEXT"
+            "fieldPath": "removedAt",
+            "columnName": "removedAt",
+            "affinity": "INTEGER"
           }
         ],
         "primaryKey": {
           "autoGenerate": false,
           "columnNames": [
-            "source"
+            "key"
+          ]
+        }
+      },
+      {
+        "tableName": "tile",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`appKey` TEXT NOT NULL, `size` TEXT NOT NULL, `position` INTEGER NOT NULL, PRIMARY KEY(`appKey`))",
+        "fields": [
+          {
+            "fieldPath": "appKey",
+            "columnName": "appKey",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "size",
+            "columnName": "size",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "appKey"
           ]
         }
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '63fb369c4b502bd774dce32af36365b8')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'be2cbb2db45c11ad564d510b7d571736')"
     ]
   }
 }

@@ -1,6 +1,32 @@
 <resources>
     <string name="app_name">OG Launcher</string>
-    <string name="setup_title">og launcher</string>
-    <string name="setup_waiting">checking database</string>
-    <string name="setup_ready">database ready</string>
+    <string name="settings_label">OG Settings</string>
+
+    <string name="all_apps">All apps</string>
+    <string name="edit_tile">Edit tile</string>
+    <string name="unpin">Unpin from Start</string>
+    <string name="resize">Resize</string>
+
+    <string name="search">Search apps</string>
+    <string name="search_hint">search apps</string>
+    <string name="nothing_found">no apps found</string>
+    <string name="jump_from">%1$s, choose a letter</string>
+    <string name="more_options">More options</string>
+    <string name="pin">pin to start</string>
+    <string name="uninstall">uninstall</string>
+    <string name="app_info">app info</string>
+
+    <string name="settings_header">OG LAUNCHER</string>
+    <string name="settings_title">start+theme</string>
+    <string name="home_is_set">OG Launcher is your home screen.</string>
+    <string name="home_not_set">Try it first, then make it your home screen. You can switch back here at any time.</string>
+    <string name="set_home">set as home screen</string>
+    <string name="change_home">change home screen</string>
+    <string name="preview">preview</string>
+    <string name="accent_colour">Accent colour</string>
+    <string name="light_background">Light background</string>
+    <string name="more_tiles">Show more tiles</string>
+    <string name="more_tiles_help">Fits three medium tiles across instead of two.</string>
+    <string name="on">On</string>
+    <string name="off">Off</string>
 </resources>

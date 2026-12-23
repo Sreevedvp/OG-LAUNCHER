@@ -1,6 +1,6 @@
 # Windows Phone style launcher for Android: implementation plan
 
-Status: phase 0 started. No app code exists yet. Researched 23 December 2026.
+Status: phase 1 built and tested on the Android 16 emulator. Not yet tried on a real phone. Researched 23 December 2026.
 
 **Decisions made by you:** test phone runs **Android 16**; release goes to the **Play Store**; quality bar is **production grade** for v1.
 
@@ -210,7 +210,7 @@ Microsoft's WXGA tile images were 159×159 (small), 336×336 (medium) and 691×3
 
 - Check: 24 + 210 + 12 + 210 + 24 = 480.
 - Default layout is 4 small columns. Medium covers 2×2 and wide covers 4×2.
-- "Show more tiles" uses 6 small columns. With the same margin and gap, small becomes 62 units [est]. Windows Phone 8.1 may have used tighter margins with a background picture, so measure real screenshots.
+- "Show more tiles" uses 6 small columns: margin 13, gap 12, small 65.7. Measured from a real 768 x 1280 screenshot of Windows Phone 8.1, and the default in our app.
 - Corners are square. No shadows, no outlines.
 
 **Placement rules** (pure Kotlin, fully tested):
@@ -282,7 +282,7 @@ The toolkit is under the Microsoft Public License. Write our own code using thes
 
 **Folders:** drop one tile on another to make a folder. It shows mini tiles, opens in place under its row and pushes lower tiles down. A folder with one tile left becomes a normal tile.
 
-**App list:** alphabetical, small accent squares with icons, light large text, letter headers in accent outline. Tapping a header opens the full-screen letter grid; letters with no apps are dimmed. `#` holds digits, and other scripts get their own group. Long-press gives pin, uninstall, app info, set limit. New apps are marked "new". A search box sits at the top.
+**App list** (measured from a Lumia on 8.1, in units: icon 52, gap 12, icon left 86, name 32, search button 42): alphabetical, small accent squares with icons, light large text, letter headers in accent outline. Tapping a header opens the full-screen letter grid; letters with no apps are dimmed. `#` holds digits, and other scripts get their own group. Long-press gives pin, uninstall, app info, set limit. New apps are marked "new". A search box sits at the top.
 
 **Background picture:** one image seen *through* transparent tiles, with solid black or white between them. All tiles draw slices of the same shared bitmap, moving slightly slower than the tiles for depth. Provide a tile opacity slider and check that text remains readable.
 
@@ -537,22 +537,22 @@ What we learned: the block screen must confirm it is visible, and fall back to H
 
 ### Phase 1: A basic launcher you can use
 
-- [ ] Declare the home activity and request the home role
-- [ ] Load apps with `LauncherApps`, and react to install, update and removal
-- [ ] Store apps in Room and cache icons in memory with a size cap
-- [ ] Alphabetical app list with letter headers
-- [ ] Tap to open; long-press for app info and uninstall
-- [ ] Search
-- [ ] Simple Start with fixed medium tiles, and a swipe between Start and the list
-- [ ] Correct Home and Back behaviour
-- [ ] Dark theme, Selawik font, one accent
-- [ ] "Change default launcher" button in settings
-- [ ] Tests: sorting, letter grouping, app removed while pinned
+- [x] Declare the home activity and request the home role
+- [x] Load apps with `LauncherApps`, and react to install, update and removal
+- [x] Store apps in Room and cache icons in memory with a size cap
+- [x] Alphabetical app list with letter headers
+- [x] Tap to open; long-press for app info and uninstall
+- [x] Search
+- [x] Simple Start with small, medium and wide tiles, and a swipe between Start and the list
+- [x] Correct Home and Back behaviour
+- [x] Dark and light themes, Selawik font, all 20 accents
+- [x] "Change default launcher" button in settings
+- [x] Tests: sorting, letter grouping, app removed while pinned
 
 **Acceptance**
 - [ ] It works as the default launcher for a full day without a crash
-- [ ] Rebooting returns to it
-- [ ] A new app appears, and a removed one disappears, without a restart
+- [x] Rebooting returns to it (emulator, release build)
+- [x] A new app appears, and a removed one disappears, without a restart
 - [ ] You can switch back to the old launcher
 
 ### Phase 2: Real tile grid
@@ -560,11 +560,11 @@ What we learned: the block screen must confirm it is visible, and fall back to H
 - [ ] Placement rules in `:core:domain`, tests first
 - [ ] Custom Compose layout for small, medium and wide
 - [ ] Save positions and sizes in Room
-- [ ] Pin and unpin from the app list
-- [ ] Edit mode: select, resize, unpin, drag, edge scrolling
+- [x] Pin and unpin from the app list
+- [ ] Edit mode: drag and edge scrolling (select, resize and unpin are done)
 - [ ] Folders: create, open in place, rename, remove
-- [ ] 4 and 6 column options
-- [ ] Accent picker, light and dark themes
+- [x] 4 and 6 column options
+- [x] Accent picker, light and dark themes
 - [ ] Accessibility labels, plus move and resize actions for TalkBack
 - [ ] Tests: random drags never cause overlap; layout survives restart
 
@@ -597,10 +597,10 @@ Done now so history builds while the visuals improve.
 ### Phase 4: Windows Phone motion
 
 - [ ] `MotionSpec` with the table from 4.4, and the exponential curves
-- [ ] Press tilt on tiles and list rows
-- [ ] Feathered turnstile when opening an app and returning
+- [x] Press tilt on tiles and list rows
+- [x] Feathered turnstile when opening an app and returning
 - [ ] Page turnstile for settings and stats
-- [ ] Jump list letter grid
+- [x] Jump list letter grid
 - [ ] Swipe settle, parallax and overscroll squash
 - [ ] Edit mode and folder animations
 - [ ] Background picture through tiles
@@ -805,7 +805,7 @@ Questions 1, 2 and 4 affect the most work. The rest can wait.
 
 - Library versions: resolved in phase 0, see section 2.
 - Real Windows Phone shell timings. Toolkit values are close relatives, not the shell itself.
-- Windows Phone 8.1's exact 6-column spacing.
+- 6-column spacing: resolved, measured from a real screenshot.
 - Whether the default launcher really gets sensitive notification text.
 - Exact "restricted settings" behaviour on your phone, especially for adb installs.
 - Device owner setup steps and removal.
