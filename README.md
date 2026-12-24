@@ -7,6 +7,7 @@ A home screen for Android with live tiles, inspired by Windows Phone, and built-
 <p>
   <img src="docs/hub.png" width="200" alt="Start with coloured tiles, and the hub opened from below">
   <img src="docs/locked.png" width="200" alt="Lock mode: time left and allowed apps on black">
+  <img src="docs/mp3.png" width="200" alt="MP3 mode: the locked phone as a music player">
   <img src="docs/week.png" width="200" alt="Tally, week page">
   <img src="docs/tally.png" width="200" alt="Tally, lock page">
 </p>
