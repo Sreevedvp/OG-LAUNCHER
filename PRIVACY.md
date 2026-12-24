@@ -14,9 +14,9 @@ OG Launcher does not collect, send or sell your data. It has no internet permiss
 
 Android does not include this data in its cloud backup.
 
-## What it can see but does not store
+## What else it can see
 
-With notification access, which is optional, it reads notifications and the song that is playing, to show them on tiles, in the hub and in MP3 mode. This is kept in memory only.
+With notification access, which is optional, it reads notifications and the song that is playing, to show them on tiles, in the hub and in MP3 mode. Notifications are kept in memory only. The last song of each music app, with its cover, is saved on the phone so its tile can show it later; "delete my history" removes it.
 
 ## When data leaves the app
 

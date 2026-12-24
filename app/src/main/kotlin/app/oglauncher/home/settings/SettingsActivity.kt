@@ -72,6 +72,7 @@ import app.oglauncher.core.design.TileStyle
 import app.oglauncher.core.design.tilt
 import app.oglauncher.home.R
 import app.oglauncher.home.focus.Choices
+import app.oglauncher.home.live.LiveStore
 import app.oglauncher.home.live.OgNotificationListener
 import app.oglauncher.home.safety.CrashLogActivity
 import dagger.hilt.android.AndroidEntryPoint
@@ -92,6 +93,7 @@ class SettingsViewModel @Inject constructor(
     private val repository: SettingsRepository,
     private val history: History,
     private val backups: BackupRepository,
+    private val live: LiveStore,
 ) : ViewModel() {
     /** What the last backup action came to, as a text to show. */
     var backupResult by mutableStateOf<Int?>(null)
@@ -137,7 +139,10 @@ class SettingsViewModel @Inject constructor(
         repository.setKeepMonths(months)
         history.prune()
     }
-    fun deleteHistory() = viewModelScope.launch { history.deleteAll() }
+    fun deleteHistory() = viewModelScope.launch {
+        history.deleteAll()
+        live.forgetMusic()
+    }
     fun setPhotos(uris: Set<String>) = viewModelScope.launch { repository.setPhotos(uris) }
 }
 

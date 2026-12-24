@@ -84,6 +84,7 @@ import app.oglauncher.home.art.rememberAppArt
 import app.oglauncher.home.hub.belowCamera
 import app.oglauncher.home.live.LiveContent
 import app.oglauncher.home.live.HeroPager
+import app.oglauncher.home.live.SlidingFaces
 import app.oglauncher.home.live.TileBack
 import app.oglauncher.home.live.TileBackFace
 import kotlin.random.Random
@@ -177,6 +178,7 @@ fun StartScreen(
                         back = live.backFor(tile.app)?.takeIf { tile.size == TileSize.MEDIUM || tile.size == TileSize.WIDE },
                         count = if (tile.isFolder) tile.inside.distinctBy { it.packageName }.sumOf { live.counts[it.packageName] ?: 0 } else live.counts[tile.app.packageName] ?: 0,
                         isTurned = tile.app.key in turned,
+                        moving = awake && active && editing == null,
                         running = active,
                         onClick = {
                             when (editing) {
@@ -228,7 +230,7 @@ fun StartScreen(
 private fun rememberTurnedTiles(tiles: List<StartTile>, live: LiveContent, running: Boolean): Set<String> {
     var turned by remember { mutableStateOf(emptySet<String>()) }
     val candidates by rememberUpdatedState(
-        tiles.filter { (it.size == TileSize.MEDIUM || it.size == TileSize.WIDE) && live.backFor(it.app) != null }.map { it.app.key },
+        tiles.filter { (it.size == TileSize.MEDIUM || it.size == TileSize.WIDE) && live.backFor(it.app).let { back -> back != null && back !is TileBack.Music } }.map { it.app.key },
     )
     LaunchedEffect(running) {
         val resting = ArrayDeque<String>()
@@ -255,6 +257,7 @@ private fun Tile(
     back: TileBack?,
     count: Int,
     isTurned: Boolean,
+    moving: Boolean,
     running: Boolean,
     hero: @Composable () -> Unit,
     onClick: () -> Unit,
@@ -331,17 +334,23 @@ private fun Tile(
                     }
                 },
         ) {
-            TurningTile(isTurned && back != null, {
+            val front: @Composable () -> Unit = {
                 OnBlock { Box(Modifier.fillMaxSize().block(blockColor)) {
                     if (tile.size == TileSize.HERO) hero() else TileFace(tile, art, metrics, count)
                 } }
-            }) {
+            }
+            val reverse: @Composable () -> Unit = {
                 OnBlock { Box(Modifier.fillMaxSize().block(blockColor)) {
                     if (back != null) {
                         TileBackFace(back, metrics.label, metrics.inset, running)
                         if (back is TileBack.Photos) Name(tile, metrics, Color.White)
                     }
                 } }
+            }
+            if (back is TileBack.Music) {
+                SlidingFaces(moving, dots = false) { face -> if (face == 0) front() else reverse() }
+            } else {
+                TurningTile(isTurned && back != null, front, reverse)
             }
         }
         if (selected && held == null) EditBadges(tile.size, onUnpin, onResize, onFolder)

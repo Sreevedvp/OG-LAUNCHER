@@ -83,7 +83,7 @@ class LiveTiles @Inject constructor(
         (if (options.liveTiles) build(news, playing, battery, options, today) else LiveContent(tally = today)).copy(focus = focus)
     }.distinctUntilChanged()
 
-    private fun build(news: Map<String, AppNews>, playing: NowPlaying?, battery: TileBack.Battery?, options: OgSettings, today: Tally?): LiveContent {
+    private fun build(news: Map<String, AppNews>, playing: Map<String, NowPlaying>, battery: TileBack.Battery?, options: OgSettings, today: Tally?): LiveContent {
         val backs = HashMap<String, TileBack>()
         systemApps.packageFor(SystemRole.CLOCK)?.let { backs[it] = TileBack.Clock }
         battery?.let { value -> systemApps.packageFor(SystemRole.SETTINGS)?.let { backs[it] = value } }
@@ -95,7 +95,7 @@ class LiveTiles @Inject constructor(
         if (!options.hideMessageText) {
             news.forEach { (name, item) -> if (item.title.isNotBlank() || item.text.isNotBlank()) backs[name] = TileBack.Message(item.title, item.text) }
         }
-        playing?.let { backs[it.packageName] = TileBack.Music(it) }
+        playing.forEach { (name, song) -> backs[name] = TileBack.Music(song) }
         return LiveContent(backs, news.mapValues { it.value.count }, today)
     }
 

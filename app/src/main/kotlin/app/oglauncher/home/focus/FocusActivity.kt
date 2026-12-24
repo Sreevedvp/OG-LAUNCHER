@@ -150,7 +150,7 @@ class FocusViewModel @Inject constructor(
     /** Turning it on also allows the music app, or there would be nothing to play. */
     fun setPlayer(on: Boolean) = viewModelScope.launch {
         settings.setLockPlayer(on)
-        if (on) (live.track.value?.packageName?.takeIf { it != context.packageName } ?: musicApp)?.let { locks.setAllowed(it, true) }
+        if (on) (listOfNotNull(live.track.value?.packageName) + live.playing.value.keys + listOfNotNull(musicApp)).firstOrNull()?.let { locks.setAllowed(it, true) }
     }
 
     fun startLock(minutes: Int, then: () -> Unit) = viewModelScope.launch {

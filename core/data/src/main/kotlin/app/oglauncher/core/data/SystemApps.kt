@@ -34,8 +34,13 @@ class SystemApps @Inject constructor(@ApplicationContext private val context: Co
         SystemRole.FILES -> category(Intent.CATEGORY_APP_FILES)
         SystemRole.STORE -> category(Intent.CATEGORY_APP_MARKET)
         SystemRole.MAPS -> category(Intent.CATEGORY_APP_MAPS)
-        SystemRole.MUSIC -> category(Intent.CATEGORY_APP_MUSIC)
+        // With several music apps and no default, Android names none.
+        SystemRole.MUSIC -> category(Intent.CATEGORY_APP_MUSIC) ?: knownMusic.firstOrNull { context.packageManager.getLaunchIntentForPackage(it) != null }
     }
+
+    private val knownMusic = listOf(
+        "com.google.android.apps.youtube.music", "com.spotify.music", "com.apple.android.music", "com.amazon.mp3", "com.jio.media.jiobeats", "com.gaana",
+    )
 
     /** Apps no lock or limit may ever take away: calls, settings, alarms and ourselves. */
     fun alwaysAllowed(): Set<String> = setOfNotNull(

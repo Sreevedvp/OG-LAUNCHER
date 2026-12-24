@@ -3,7 +3,6 @@ package app.oglauncher.home.live
 import android.app.Notification
 import android.app.PendingIntent
 import android.content.ComponentName
-import android.graphics.Bitmap
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
@@ -15,12 +14,18 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.scale
+import app.oglauncher.core.data.AppScope
 import app.oglauncher.home.BuildConfig
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 data class AppNews(val count: Int, val title: String, val text: String)
 /** One notification, as shown in the hub. */
@@ -33,7 +38,8 @@ data class Notice(
     val canClear: Boolean,
     val open: PendingIntent?,
 )
-data class NowPlaying(val packageName: String, val title: String, val artist: String, val cover: ImageBitmap?)
+/** The song an app is playing, or the last one it played. */
+data class NowPlaying(val packageName: String, val title: String, val artist: String, val cover: ImageBitmap?, val isPlaying: Boolean)
 
 enum class MusicButton { PLAY, NEXT, PREVIOUS }
 
@@ -50,15 +56,16 @@ data class Track(
 
 /** Notification text lives only here, in memory. It is never written to disk. */
 @Singleton
-class LiveStore @Inject constructor() {
+class LiveStore @Inject constructor(private val last: LastPlayed, @param:AppScope private val scope: CoroutineScope) {
     private val _news = MutableStateFlow<Map<String, AppNews>>(emptyMap())
-    private val _playing = MutableStateFlow<NowPlaying?>(null)
+    private val _playing = MutableStateFlow<Map<String, NowPlaying>>(emptyMap())
     private val _notices = MutableStateFlow<List<Notice>>(emptyList())
     private val _connected = MutableStateFlow(false)
     private val _track = MutableStateFlow<Track?>(null)
     val track: StateFlow<Track?> = _track
     val news: StateFlow<Map<String, AppNews>> = _news
-    val playing: StateFlow<NowPlaying?> = _playing
+    /** By package. Stays after the music stops. */
+    val playing: StateFlow<Map<String, NowPlaying>> = _playing
     val notices: StateFlow<List<Notice>> = _notices
 
     /** False until notification access is allowed. */
@@ -66,6 +73,13 @@ class LiveStore @Inject constructor() {
 
     /** Set by the listener while it is connected. */
     internal var dismisser: ((String) -> Unit)? = null
+
+    init {
+        scope.launch(Dispatchers.IO) {
+            val old = last.load()
+            _playing.update { old + it }
+        }
+    }
 
     fun dismiss(notice: Notice) {
         dismisser?.invoke(notice.key)
@@ -100,8 +114,21 @@ class LiveStore @Inject constructor() {
         open = item.notification.contentIntent,
     )
 
+    /** Null when nothing plays any more. The last song stays. */
     internal fun play(value: NowPlaying?) {
-        _playing.value = value
+        val before = value?.let { _playing.value[it.packageName] }
+        // Apps report the same song again and again, each time with a new copy of its cover.
+        val song = if (before?.cover != null && value.title == before.title && value.artist == before.artist) value.copy(cover = before.cover) else value
+        _playing.update { all ->
+            val resting = all.mapValues { (name, old) -> if (name != song?.packageName && old.isPlaying) old.copy(isPlaying = false) else old }
+            if (song == null) resting else resting + (song.packageName to song)
+        }
+        if (song != null && song.copy(isPlaying = true) != before?.copy(isPlaying = true)) scope.launch(Dispatchers.IO) { last.save(song) }
+    }
+
+    fun forgetMusic() {
+        _playing.value = emptyMap()
+        scope.launch(Dispatchers.IO) { last.clear() }
     }
 
     /** Set while a music app can be controlled directly. */
@@ -129,7 +156,7 @@ class LiveStore @Inject constructor() {
         _notices.value = emptyList()
         _connected.value = false
         dismisser = null
-        _playing.value = null
+        play(null)
     }
 
     /** Leaves out progress bars, running services, and the headers of grouped notifications. */
@@ -183,9 +210,9 @@ class OgNotificationListener : NotificationListenerService() {
     }
 
     private fun track(from: MediaController, data: MediaMetadata) = Track(
-        packageName = from.packageName,
-        title = data.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty(),
-        artist = data.getString(MediaMetadata.METADATA_KEY_ARTIST).orEmpty(),
+        packageName = nameOf(from),
+        title = titleOf(data),
+        artist = artistOf(data),
         isPlaying = from.playbackState?.state == PlaybackState.STATE_PLAYING,
         positionMs = from.playbackState?.position ?: 0,
         lengthMs = data.getLong(MediaMetadata.METADATA_KEY_DURATION),
@@ -204,15 +231,30 @@ class OgNotificationListener : NotificationListenerService() {
         val data = current?.metadata
         store.follow(if (current != null && data != null) track(current, data) else null)
         store.player = current?.transportControls
-        if (current?.playbackState?.state != PlaybackState.STATE_PLAYING || data == null) return store.play(null)
-        val cover: Bitmap? = data.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: data.getBitmap(MediaMetadata.METADATA_KEY_ART)
-        store.play(
-            NowPlaying(
-                current.packageName,
-                data.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty(),
-                data.getString(MediaMetadata.METADATA_KEY_ARTIST).orEmpty(),
-                cover?.asImageBitmap(),
-            ),
-        )
+        val title = data?.let(::titleOf)
+        if (current == null || data == null || title.isNullOrBlank()) return store.play(null)
+        store.play(NowPlaying(nameOf(current), title, artistOf(data), coverOf(data), current.playbackState?.state == PlaybackState.STATE_PLAYING))
+    }
+
+    // YouTube Music, Spotify and others fill in different fields, so every usual place is tried.
+    private fun titleOf(data: MediaMetadata) = first(data, MediaMetadata.METADATA_KEY_TITLE, MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
+    private fun artistOf(data: MediaMetadata) = first(
+        data, MediaMetadata.METADATA_KEY_ARTIST, MediaMetadata.METADATA_KEY_ALBUM_ARTIST, MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE, MediaMetadata.METADATA_KEY_AUTHOR,
+    )
+
+    private fun first(data: MediaMetadata, vararg keys: String) = keys.firstNotNullOfOrNull { key -> data.getText(key)?.toString()?.takeIf { it.isNotBlank() } }.orEmpty()
+
+    private fun coverOf(data: MediaMetadata): ImageBitmap? {
+        val keys = listOf(MediaMetadata.METADATA_KEY_ALBUM_ART, MediaMetadata.METADATA_KEY_ART, MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+        val picture = keys.firstNotNullOfOrNull { data.getBitmap(it) } ?: return null
+        val shrink = COVER_PX.toFloat() / maxOf(picture.width, picture.height)
+        return (if (shrink < 1f) picture.scale((picture.width * shrink).toInt().coerceAtLeast(1), (picture.height * shrink).toInt().coerceAtLeast(1)) else picture).asImageBitmap()
+    }
+
+    /** Our own test player stands in for YouTube Music. */
+    private fun nameOf(from: MediaController) = if (BuildConfig.DEBUG && from.packageName == packageName) "com.google.android.apps.youtube.music" else from.packageName
+
+    private companion object {
+        const val COVER_PX = 640
     }
 }

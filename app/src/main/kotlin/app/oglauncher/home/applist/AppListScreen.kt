@@ -10,6 +10,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -83,13 +84,13 @@ private object Metrics {
     const val ICON = 52f
     const val GAP = 12f
     const val TEXT_LEFT = 17f
-    const val NAME = 28f
+    const val NAME = 33f
     const val LETTER = 24f
     const val EDGE = 24f
 }
 
 /** How much of the page stays empty above the list. */
-private const val REACH = 0.17f
+private const val REACH = 0.09f
 
 /** [leads] is set on the first app of each letter. */
 private class Entry(val app: AppRow, val letter: Char, val leads: Boolean)
@@ -144,9 +145,12 @@ fun AppListScreen(
             if (query != null) {
                 SearchBox({ onQuery(it) }, onGo = { found?.firstOrNull()?.let { onOpen(it.app) } }, Modifier)
             } else {
-                // Lower on the page, so the search button and the first apps are within reach of a thumb.
+                Title(state.apps.size)
+                // The list starts lower on the page, within reach of a thumb, and so does the search button.
                 Spacer(Modifier.fillMaxHeight(REACH))
-                Title(state.apps.size) { menuFor = null; onQuery("") }
+                Row(Modifier.fillMaxWidth().padding(end = Og.wp(13), bottom = Og.wp(8)), Arrangement.End) {
+                    CircleButton(DesignR.drawable.ic_og_search, stringResource(R.string.search), { menuFor = null; onQuery("") })
+                }
             }
             BoxWithConstraints(Modifier.weight(1f)) {
                 val density = LocalDensity.current
@@ -220,17 +224,16 @@ fun AppListScreen(
 }
 
 @Composable
-private fun Title(count: Int, onSearch: () -> Unit) {
+private fun Title(count: Int) {
     Row(
         Modifier.fillMaxWidth().padding(start = Og.wp(Metrics.EDGE), end = Og.wp(13), top = Og.wp(4), bottom = Og.wp(8)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BasicText(stringResource(R.string.apps_title), Modifier.alignByBaseline(), style = Og.text(52f, FontWeight.Light))
+        BasicText(stringResource(R.string.apps_title), Modifier.alignByBaseline(), style = Og.text(92f, FontWeight.Light))
         BasicText(
             count.toString(), Modifier.alignByBaseline().padding(start = Og.wp(10)).weight(1f),
-            style = Og.text(20f, color = Og.colors.subtle),
+            style = Og.text(26f, color = Og.colors.subtle),
         )
-        CircleButton(DesignR.drawable.ic_og_search, stringResource(R.string.search), onSearch)
     }
 }
 

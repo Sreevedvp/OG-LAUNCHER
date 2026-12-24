@@ -57,15 +57,15 @@ private const val SLIDE_MS = 650
 private const val PAGES = 20_000
 
 /**
- * The big tile. It has two faces, screen time and lock time, and slides to the other one every five seconds.
- * A swipe on the tile does the same, and moves only this tile.
+ * Two faces of one tile, side by side. It slides to the other one every five seconds. A swipe on the tile does
+ * the same, and moves only this tile.
  *
  * @param moving false while Start is resting or covered; then it stands still and costs nothing
  */
 @Composable
-fun HeroPager(live: LiveContent, moving: Boolean, appFor: (String) -> AppRow?, onFace: (isLock: Boolean) -> Unit) {
+fun SlidingFaces(moving: Boolean, onFace: (Int) -> Unit = {}, dots: Boolean = true, face: @Composable (Int) -> Unit) {
     val pager = rememberPagerState(PAGES / 2) { PAGES }
-    LaunchedEffect(pager.currentPage) { onFace(pager.currentPage % 2 == 1) }
+    LaunchedEffect(pager.currentPage) { onFace(pager.currentPage % 2) }
     var held by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     // Starts over after every change, so a page someone swiped to also stays for five seconds.
@@ -123,18 +123,23 @@ fun HeroPager(live: LiveContent, moving: Boolean, appFor: (String) -> AppRow?, o
             }
         },
     ) {
-        HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = false) { page ->
-            if (page % 2 == 0) {
-                Box(Modifier.fillMaxSize().block(BlockColors.Indigo)) { TallyHero(live.tally, appFor) }
-            } else {
-                Box(Modifier.fillMaxSize().block(BlockColors.Emerald)) { LockHero(live.focus) }
-            }
-        }
-        Row(Modifier.align(Alignment.TopCenter).padding(top = Og.wp(10)), Arrangement.spacedBy(Og.wp(6))) {
+        HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = false) { page -> face(page % 2) }
+        if (dots) Row(Modifier.align(Alignment.TopCenter).padding(top = Og.wp(10)), Arrangement.spacedBy(Og.wp(6))) {
             repeat(2) { dot -> Box(Modifier.size(Og.wp(6)).background(Og.colors.onTile.copy(alpha = if (pager.currentPage % 2 == dot) 0.9f else 0.35f), CircleShape)) }
         }
     }
 }
+
+/** The big tile: screen time and lock time, each on its own face. */
+@Composable
+fun HeroPager(live: LiveContent, moving: Boolean, appFor: (String) -> AppRow?, onFace: (isLock: Boolean) -> Unit) =
+    SlidingFaces(moving, { onFace(it == 1) }) { face ->
+        if (face == 0) {
+            Box(Modifier.fillMaxSize().block(BlockColors.Indigo)) { TallyHero(live.tally, appFor) }
+        } else {
+            Box(Modifier.fillMaxSize().block(BlockColors.Emerald)) { LockHero(live.focus) }
+        }
+    }
 
 /** Time spent in lock mode: today, the week, and what came of it. */
 @Composable

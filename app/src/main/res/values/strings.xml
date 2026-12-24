@@ -316,4 +316,5 @@
     <string name="advice_permission">Check usage access, notifications and display over other apps in Android settings.</string>
     <string name="advice_background">Turn off battery optimisation for OG Launcher.</string>
     <string name="advice_bug">Share the log so it can be fixed.</string>
+    <string name="last_played">last played</string>
 </resources>

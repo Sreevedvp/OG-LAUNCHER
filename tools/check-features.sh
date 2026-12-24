@@ -64,6 +64,18 @@ echo "-- weekly review"
 sh_ am start -n $app/.probe.ProbeWeekly > /dev/null; sleep 3; expect "the notification is sent" "$(sh_ dumpsys notification --noredact)" "Your week: "
 sh_ cmd statusbar expand-notifications; sleep 2; shot weekly; sh_ cmd statusbar collapse; sleep 1
 
+echo "-- the music tile"
+sh_ cmd notification allow_listener $app/$app.live.OgNotificationListener; sleep 1
+if [[ -n $(launchable com.google.android.apps.youtube.music) ]]; then
+  sh_ am start -n $app/.probe.ProbeMusic > /dev/null; sleep 2; sh_ input keyevent HOME; sleep 2; sh_ input keyevent HOME; sleep 1
+  if ! screen | grep -q "content-desc=\"YT Music"; then sh_ input swipe 900 1700 150 1700 200; sleep 1; for _ in 1 2 3 4 5; do screen | grep -q "text=\"YT Music" && break; sh_ input swipe 400 1900 400 900 300; sleep 1; done; at=$(screen | center "YT Music"); sh_ input swipe $at $at 900; sleep 1; tap "pin to start"; sleep 3; fi
+  sees() { for _ in 1 2 3 4 5 6 7 8; do screen | grep -q "$1" && return 0; sh_ input tap 60 2050; sleep 1; done; return 1; }
+  if sees "The Probes"; then ok "it shows the song"; else bad "it shows the song"; fi; shot music
+  sh_ am start -n $app/.probe.ProbeMusic --es stop 1 > /dev/null; sleep 2; sh_ input keyevent HOME; sleep 2
+  if sees "last played"; then ok "and the last one after it stops"; else bad "and the last one after it stops"; fi; shot musiclast
+  sh_ am force-stop $app; home; if sees "last played"; then ok "also after a restart"; else bad "also after a restart"; fi
+else echo "  skip  YouTube Music is not installed"; fi
+
 echo "-- MP3 mode"
 sh_ cmd notification allow_listener $app/$app.live.OgNotificationListener
 sh_ am start -n $app/.probe.ProbeMusic > /dev/null; sleep 2; sh_ input keyevent HOME; sleep 2; sh_ input keyevent HOME; sleep 2; tap "lock mode"; sleep 2; tap "MP3 mode"; sleep 1; shot sheet; tap "start lock"; sleep 4; shot mp3

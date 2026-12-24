@@ -47,6 +47,7 @@ fun TileBackFace(back: TileBack, label: Float, inset: Float, running: Boolean) {
         is TileBack.Music -> {
             back.playing.cover?.let { Cover(it) }
             Column(Modifier.fillMaxSize().padding(Og.wp(inset)), Arrangement.Bottom) {
+                if (!back.playing.isPlaying) Line(stringResource(R.string.last_played), label * 0.78f, FontWeight.Normal, Color.White.copy(alpha = 0.75f))
                 Line(back.playing.title, label, FontWeight.SemiBold, Color.White)
                 Line(back.playing.artist, label * 0.85f, FontWeight.Normal, Color.White)
             }
