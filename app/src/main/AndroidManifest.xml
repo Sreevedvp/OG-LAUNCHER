@@ -68,6 +68,9 @@
             </intent-filter>
         </activity>
         <activity
+            android:name=".safety.CrashLogActivity"
+            android:exported="false" />
+        <activity
             android:name=".stats.ShareActivity"
             android:exported="false"
             android:taskAffinity=".stats" />

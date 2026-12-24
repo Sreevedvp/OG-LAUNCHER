@@ -20,6 +20,7 @@ import app.oglauncher.core.domain.limits.LimitStatus
 import app.oglauncher.core.domain.usage.UsageSummary
 import app.oglauncher.home.MainActivity
 import app.oglauncher.home.R
+import app.oglauncher.home.safety.CrashLogActivity
 import app.oglauncher.home.stats.StatsActivity
 
 /** Everything Focus says outside the app. */
@@ -28,6 +29,7 @@ object FocusNotices {
     private const val FINISHED_ID = 2
     private const val WEEKLY_ID = 3
     private const val GAP_ID = 4
+    private const val CRASH_ID = 5
     private const val LIMIT_ID = 100
     private const val QUIET = "watching"
     private const val ALERTS = "alerts"
@@ -85,6 +87,17 @@ object FocusNotices {
         val text = context.getString(R.string.limit_used, UsageSummary.duration(status.usedMs), UsageSummary.duration(status.allowedMs))
         post(context, LIMIT_ID + (status.rule.id % 1000).toInt(), alert(context, title, text))
     }
+
+    fun crashed(context: Context) = post(
+        context, CRASH_ID,
+        NotificationCompat.Builder(context.also(::channels), QUIET)
+            .setSmallIcon(DesignR.drawable.ic_og_mark)
+            .setContentTitle(context.getString(R.string.crash_notice))
+            .setContentText(context.getString(R.string.crash_notice_text))
+            .setContentIntent(PendingIntent.getActivity(context, CRASH_ID, Intent(context, CrashLogActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
+            .setAutoCancel(true)
+            .build(),
+    )
 
     fun weekly(context: Context, title: String, lines: List<String>) {
         channels(context)

@@ -52,6 +52,7 @@ fun SafeHome(onLeave: (freshStart: Boolean) -> Unit) {
             Column(Modifier.padding(bottom = Og.wp(20)), Arrangement.spacedBy(Og.wp(10))) {
                 WideButton(stringResource(R.string.safe_retry), { onLeave(false) }, filled = true)
                 WideButton(stringResource(R.string.change_home), { runCatching { context.startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) } })
+                WideButton(stringResource(R.string.crash_open), { context.startActivity(Intent(context, CrashLogActivity::class.java)) })
                 WideButton(stringResource(if (sure) R.string.safe_fresh_sure else R.string.safe_fresh), { if (sure) onLeave(true) else sure = true })
             }
         }

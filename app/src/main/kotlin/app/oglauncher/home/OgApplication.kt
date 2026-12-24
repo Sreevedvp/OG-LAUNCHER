@@ -1,6 +1,8 @@
 package app.oglauncher.home
 
 import android.app.Application
+import app.oglauncher.home.focus.FocusNotices
+import app.oglauncher.home.safety.CrashLog
 import app.oglauncher.home.safety.SafeMode
 import dagger.hilt.android.HiltAndroidApp
 
@@ -11,5 +13,6 @@ class OgApplication : Application() {
         SafeMode.install(this)
         super.onCreate()
         UsageWorker.schedule(this)
+        if (CrashLog.hasNews(this)) FocusNotices.crashed(this)
     }
 }

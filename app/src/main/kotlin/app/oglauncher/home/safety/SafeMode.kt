@@ -18,6 +18,7 @@ object SafeMode {
         val next = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             // Whatever goes wrong here, the crash itself must still be handled.
+            runCatching { CrashLog.write(context, thread, error) }
             runCatching { remember(context, error) }
             next?.uncaughtException(thread, error)
         }

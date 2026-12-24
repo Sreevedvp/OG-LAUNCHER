@@ -73,6 +73,7 @@ import app.oglauncher.core.design.tilt
 import app.oglauncher.home.R
 import app.oglauncher.home.focus.Choices
 import app.oglauncher.home.live.OgNotificationListener
+import app.oglauncher.home.safety.CrashLogActivity
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -198,6 +199,10 @@ private fun SettingsScreen(
         Help(R.string.own_nav_bar_help)
         HistorySection(settings, model)
         BackupSection(model)
+        Heading(R.string.crash_log)
+        Help(R.string.crash_log_help)
+        val context = LocalContext.current
+        TextButton(stringResource(R.string.crash_open)) { context.startActivity(Intent(context, CrashLogActivity::class.java)) }
         Spacer(Modifier.height(Og.wp(48)))
     }
 }

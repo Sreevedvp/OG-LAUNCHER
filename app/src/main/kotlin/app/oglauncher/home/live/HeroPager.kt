@@ -1,9 +1,12 @@
 package app.oglauncher.home.live
 
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +26,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,6 +48,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 
 private const val EVERY_MS = 5_000L
 private const val SLIDE_MS = 650
@@ -62,7 +67,7 @@ fun HeroPager(live: LiveContent, moving: Boolean, appFor: (String) -> AppRow?, o
     val pager = rememberPagerState(PAGES / 2) { PAGES }
     LaunchedEffect(pager.currentPage) { onFace(pager.currentPage % 2 == 1) }
     var held by remember { mutableStateOf(false) }
-    var sliding by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     // Starts over after every change, so a page someone swiped to also stays for five seconds.
     LaunchedEffect(moving, pager.settledPage) {
         // Stopped halfway, by editing or leaving Start: come to rest on one face.
@@ -70,19 +75,40 @@ fun HeroPager(live: LiveContent, moving: Boolean, appFor: (String) -> AppRow?, o
         while (moving) {
             delay(EVERY_MS)
             if (held || pager.isScrollInProgress) continue
-            sliding = true
             try {
                 pager.animateScrollToPage(pager.currentPage + 1, animationSpec = tween(SLIDE_MS, easing = MotionSpec.EaseOut))
             } catch (_: CancellationException) {
                 // A finger took over. Go on, unless we really are to stop.
                 currentCoroutineContext().ensureActive()
-            } finally {
-                sliding = false
             }
         }
     }
     Box(
-        Modifier.fillMaxSize().pointerInput(Unit) {
+        Modifier.fillMaxSize()
+            // Our own swipe instead of the pager's: that one swallows a tap while the page slides by itself.
+            .pointerInput(Unit) {
+                var from = 0
+                var moved = 0f
+                fun settle() {
+                    val far = size.width * 0.12f
+                    val target = from + if (moved < -far) 1 else if (moved > far) -1 else 0
+                    scope.launch { pager.animateScrollToPage(target, animationSpec = tween(MotionSpec.MOVE_MS, easing = MotionSpec.EaseOut)) }
+                }
+                detectHorizontalDragGestures(
+                    onDragStart = {
+                        from = pager.currentPage
+                        moved = 0f
+                        scope.launch { pager.stopScroll(MutatePriority.UserInput) }
+                    },
+                    onDragEnd = ::settle,
+                    onDragCancel = ::settle,
+                ) { change, amount ->
+                    change.consume()
+                    moved += amount
+                    pager.dispatchRawDelta(-amount)
+                }
+            }
+            .pointerInput(Unit) {
             // It does not start to slide under a finger, or holding it to edit would be a matter of luck.
             awaitEachGesture {
                 awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -97,8 +123,7 @@ fun HeroPager(live: LiveContent, moving: Boolean, appFor: (String) -> AppRow?, o
             }
         },
     ) {
-        // A page that slides by itself would otherwise swallow a tap to stop it.
-        HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = !sliding) { page ->
+        HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = false) { page ->
             if (page % 2 == 0) {
                 Box(Modifier.fillMaxSize().block(BlockColors.Indigo)) { TallyHero(live.tally, appFor) }
             } else {

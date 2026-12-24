@@ -42,6 +42,13 @@ sh_ input keyevent HOME; sleep 2; for _ in 1 2 3 4; do sh_ input swipe 500 700 5
 tap "try again"; sleep 3; home
 expect "Start returns" "$(screen)" 'text="Phone"'
 
+echo "-- the crash log"
+sh_ am start -n $app/.settings.SettingsActivity > /dev/null; sleep 3; for _ in 1 2 3 4 5 6 7 8 9; do sh_ input swipe 500 1700 500 500 200; done; sleep 1
+tap "open the crash log"; sleep 3; now=$(screen); a exec-out screencap -p > "${TMPDIR:-/tmp}/og-crashlog.png"
+expect "the three crashes are in it" "$now" "3 times"; expect "with a cause" "$now" "A mistake in the app"
+tap "A mistake in the app"; sleep 2; expect "and the details" "$(screen)" "Exception"
+sh_ input keyevent HOME; sleep 2
+
 echo "-- the phone stops a lock"
 sh_ appops set $app GET_USAGE_STATS allow; sh_ pm grant $app android.permission.POST_NOTIFICATIONS
 sh_ am start -n $app/.focus.FocusActivity > /dev/null; sleep 3; tap "start lock"; sleep 4

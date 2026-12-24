@@ -1,0 +1,11 @@
+# name | stack trace, with ; for a new line | cause | signature
+our own bug|java.lang.IllegalStateException: no tiles;at kotlin.Check.fail(Check.kt:3);at app.oglauncher.home.start.StartScreenKt.Tile(StartScreen.kt:120);at android.os.Handler.run(Handler.java:9)|BUG|IllegalStateException in StartScreenKt.Tile
+the root is what counts|java.lang.RuntimeException: Unable to start activity;at android.app.ActivityThread.x(ActivityThread.java:1);Caused by: java.lang.NullPointerException;at app.oglauncher.home.stats.StatsActivity.onCreate(StatsActivity.kt:5)|BUG|NullPointerException in StatsActivity.onCreate
+a damaged database|android.database.SQLException: Error code: 26, message: file is not a database;at androidx.sqlite.Driver.step(Driver.kt:2)|DAMAGED_DATA|SQLException in Driver.step
+out of memory|java.lang.OutOfMemoryError: Failed to allocate;at android.graphics.Bitmap.create(Bitmap.java:1);at app.oglauncher.home.art.AppArtLoader.draw(AppArt.kt:3)|OUT_OF_MEMORY|OutOfMemoryError in AppArtLoader.draw
+no room left|java.io.IOException: write failed: ENOSPC (No space left on device);at java.io.File.write(File.java:1)|STORAGE_FULL|IOException in File.write
+a permission taken away|java.lang.SecurityException: not allowed;at android.os.Parcel.read(Parcel.java:1)|PERMISSION|SecurityException in Parcel.read
+started from the background|android.app.ForegroundServiceStartNotAllowedException: startForegroundService() not allowed;at android.app.ContextImpl.start(ContextImpl.java:1)|BACKGROUND|ForegroundServiceStartNotAllowedException in ContextImpl.start
+an error without a place|java.lang.StackOverflowError|BUG|StackOverflowError
+not a stack trace|something odd|BUG|something odd
+nothing at all||BUG|

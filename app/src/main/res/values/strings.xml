@@ -286,4 +286,34 @@
     <string name="lock_hero_week">%1$s in 7 days</string>
     <string name="lock_hero_running">running now</string>
     <string name="cancel">cancel</string>
+    <string name="crash_log">crash log</string>
+    <string name="crash_log_help">Every time OG Launcher crashed, froze or was stopped, with the probable cause. It stays on this phone unless you share it.</string>
+    <string name="crash_open">open the crash log</string>
+    <string name="crash_day">crashes in 24 h</string>
+    <string name="crash_week">in 7 days</string>
+    <string name="crash_stopped">times stopped</string>
+    <string name="crash_none">No crashes. All good.</string>
+    <string name="crash_share">share the log</string>
+    <string name="crash_clear">clear the log</string>
+    <string name="crash_notice">OG Launcher crashed and restarted</string>
+    <string name="crash_notice_text">Tap to see what happened.</string>
+    <plurals name="crash_times">
+        <item quantity="one">once</item>
+        <item quantity="other">%d times</item>
+    </plurals>
+    <string name="cause_data">Damaged data</string>
+    <string name="cause_memory">Not enough memory</string>
+    <string name="cause_storage">The phone is full</string>
+    <string name="cause_permission">A permission is missing</string>
+    <string name="cause_background">Not allowed in the background</string>
+    <string name="cause_froze">It froze</string>
+    <string name="cause_stopped">The phone or you stopped it</string>
+    <string name="cause_native">A crash deep in the system</string>
+    <string name="cause_bug">A mistake in the app</string>
+    <string name="advice_data">A new, empty file was started. Restore a backup if you have one.</string>
+    <string name="advice_memory">Close other apps, or choose fewer photos for the photo tile.</string>
+    <string name="advice_storage">Free some space, or new history cannot be saved.</string>
+    <string name="advice_permission">Check usage access, notifications and display over other apps in Android settings.</string>
+    <string name="advice_background">Turn off battery optimisation for OG Launcher.</string>
+    <string name="advice_bug">Share the log so it can be fixed.</string>
 </resources>

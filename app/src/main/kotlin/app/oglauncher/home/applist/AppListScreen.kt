@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -86,6 +88,9 @@ private object Metrics {
     const val EDGE = 24f
 }
 
+/** How much of the page stays empty above the list. */
+private const val REACH = 0.17f
+
 /** [leads] is set on the first app of each letter. */
 private class Entry(val app: AppRow, val letter: Char, val leads: Boolean)
 
@@ -139,6 +144,8 @@ fun AppListScreen(
             if (query != null) {
                 SearchBox({ onQuery(it) }, onGo = { found?.firstOrNull()?.let { onOpen(it.app) } }, Modifier)
             } else {
+                // Lower on the page, so the search button and the first apps are within reach of a thumb.
+                Spacer(Modifier.fillMaxHeight(REACH))
                 Title(state.apps.size) { menuFor = null; onQuery("") }
             }
             BoxWithConstraints(Modifier.weight(1f)) {
