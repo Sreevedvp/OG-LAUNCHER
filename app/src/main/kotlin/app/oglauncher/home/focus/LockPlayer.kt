@@ -42,15 +42,22 @@ import app.oglauncher.core.design.Og
 import app.oglauncher.core.design.R as DesignR
 import app.oglauncher.core.design.tilt
 import app.oglauncher.home.R
+import app.oglauncher.home.live.MusicButton
 import app.oglauncher.home.live.Track
 import java.util.Locale
 import kotlinx.coroutines.delay
 
-/** Sends the same signals as the buttons on a headset, so it works with every music app and needs no permission. */
-private class Player(context: Context) {
+/** Uses the music app directly when it is known. If not, sends the signals of a headset, which need no permission. */
+private class Player(context: Context, private val direct: (MusicButton) -> Boolean) {
     private val audio = context.getSystemService(AudioManager::class.java)
 
-    fun press(key: Int) {
+    fun press(button: MusicButton) {
+        if (direct(button)) return
+        val key = when (button) {
+            MusicButton.PLAY -> KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+            MusicButton.NEXT -> KeyEvent.KEYCODE_MEDIA_NEXT
+            MusicButton.PREVIOUS -> KeyEvent.KEYCODE_MEDIA_PREVIOUS
+        }
         audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, key))
         audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, key))
     }
@@ -62,9 +69,9 @@ private class Player(context: Context) {
 
 /** The phone as a music player: black, plain text, five buttons. */
 @Composable
-fun LockPlayer(track: Track?, onChooseMusic: (() -> Unit)?) {
+fun LockPlayer(track: Track?, press: (MusicButton) -> Boolean, onChooseMusic: (() -> Unit)?) {
     val context = LocalContext.current
-    val player = remember { Player(context) }
+    val player = remember { Player(context, press) }
     var volume by remember { mutableFloatStateOf(player.volume) }
     val playing = track?.isPlaying == true
     Column(Modifier.fillMaxWidth().padding(top = Og.wp(26)), Arrangement.spacedBy(Og.wp(6))) {
@@ -72,11 +79,11 @@ fun LockPlayer(track: Track?, onChooseMusic: (() -> Unit)?) {
         BasicText(track?.artist?.ifBlank { null } ?: stringResource(R.string.no_music_text), style = Og.text(23f, color = Og.colors.subtle), maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (track != null && track.lengthMs > 0) Progress(track)
         Row(Modifier.fillMaxWidth().padding(vertical = Og.wp(18)), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
-            Round(DesignR.drawable.ic_og_previous, R.string.music_previous, 84f, false) { player.press(KeyEvent.KEYCODE_MEDIA_PREVIOUS) }
+            Round(DesignR.drawable.ic_og_previous, R.string.music_previous, 84f, false) { player.press(MusicButton.PREVIOUS) }
             Round(if (playing) DesignR.drawable.ic_og_pause else DesignR.drawable.ic_og_play, if (playing) R.string.music_pause else R.string.music_play, 118f, true) {
-                player.press(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+                player.press(MusicButton.PLAY)
             }
-            Round(DesignR.drawable.ic_og_next, R.string.music_next, 84f, false) { player.press(KeyEvent.KEYCODE_MEDIA_NEXT) }
+            Round(DesignR.drawable.ic_og_next, R.string.music_next, 84f, false) { player.press(MusicButton.NEXT) }
         }
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(Og.wp(16)), Alignment.CenterVertically) {
             Sign("−", R.string.quieter) { player.louder(false); volume = player.volume }

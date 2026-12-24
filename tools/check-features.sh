@@ -42,9 +42,13 @@ sh_ am start -n $app/.stats.StatsActivity > /dev/null; sleep 4; shot today; tap 
 tap "week"; sleep 2; down 1100; shot week; expect "a weekly alert" "$(screen)" "taking more of your time"
 down 600; down 600; tap "YouTube"; sleep 3; shot app; expect "one app" "$(screen)" "time of day"
 sh_ input keyevent BACK; sleep 1; tap "share"; sleep 4; tap "Show app names"; sleep 1; shot share
-down 600; tap "save to photos"; sleep 3; f=$(a shell 'ls /sdcard/Pictures/OG\ Launcher/*.png' 2>/dev/null | head -1 | tr -d '\r')
+down 600; tap "save to photos"; sleep 3; f=$(a shell 'ls /sdcard/Pictures/OG\ Launcher/*.png' 2>/dev/null | tail -1 | tr -d '\r')
 if [[ -n $f ]]; then ok "a card is saved"; a exec-out "cat '$f'" > "$shots/f_card.png"; else bad "a card is saved"; fi
 tap "share picture"; sleep 4; now=$(top); if [[ $now == *oglauncher* ]]; then bad "the share menu opens (got $now)"; else ok "the share menu opens"; fi; sh_ input keyevent BACK; sleep 1
+
+echo "-- weekly review"
+sh_ am start -n $app/.probe.ProbeWeekly > /dev/null; sleep 3; expect "the notification is sent" "$(sh_ dumpsys notification --noredact)" "Your week: "
+sh_ cmd statusbar expand-notifications; sleep 2; shot weekly; sh_ cmd statusbar collapse; sleep 1
 
 echo "-- MP3 mode"
 sh_ cmd notification allow_listener $app/$app.live.OgNotificationListener

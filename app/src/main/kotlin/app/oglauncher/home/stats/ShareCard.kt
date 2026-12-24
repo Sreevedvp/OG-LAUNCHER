@@ -46,14 +46,14 @@ class ShareCard(context: Context) {
         val left = 90f
         val right = shape.width - 90f
 
-        var y = if (story) 250f else 130f
+        var y = if (story) 190f else 130f
         canvas.text(content.title, left, y, 52f, bold, soft, right - left)
         y += if (story) 250f else 190f
         canvas.text(content.number, left - 8f, y, if (story) 250f else 200f, light, ink, right - left)
         y += if (story) 80f else 62f
         canvas.text(content.caption, left, y, 44f, regular, soft, right - left)
 
-        val chart = if (!story) 190f else if (content.lines.isEmpty()) 640f else 330f
+        val chart = if (!story) 190f else if (content.lines.isEmpty()) 660f else 310f
         y += (if (story) 90f else 50f) + chart
         bars(canvas, content, left, right, y, chart, ink, faint)
         if (content.barNames.isNotEmpty()) {

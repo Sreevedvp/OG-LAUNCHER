@@ -35,6 +35,8 @@ data class Notice(
 )
 data class NowPlaying(val packageName: String, val title: String, val artist: String, val cover: ImageBitmap?)
 
+enum class MusicButton { PLAY, NEXT, PREVIOUS }
+
 /** What the music app reports, playing or paused. [positionMs] was true at [at], in elapsed time. */
 data class Track(
     val packageName: String,
@@ -102,12 +104,27 @@ class LiveStore @Inject constructor() {
         _playing.value = value
     }
 
+    /** Set while a music app can be controlled directly. */
+    internal var player: MediaController.TransportControls? = null
+
+    /** False when there is no such app; headset signals are the way then. */
+    fun press(button: MusicButton): Boolean {
+        val controls = player ?: return false
+        when (button) {
+            MusicButton.PLAY -> if (_track.value?.isPlaying == true) controls.pause() else controls.play()
+            MusicButton.NEXT -> controls.skipToNext()
+            MusicButton.PREVIOUS -> controls.skipToPrevious()
+        }
+        return true
+    }
+
     internal fun follow(value: Track?) {
         _track.value = value
     }
 
     internal fun clear() {
         _track.value = null
+        player = null
         _news.value = emptyMap()
         _notices.value = emptyList()
         _connected.value = false
@@ -135,6 +152,7 @@ class OgNotificationListener : NotificationListenerService() {
         override fun onSessionDestroyed() {
             store.play(null)
             store.follow(null)
+            store.player = null
         }
     }
 
@@ -185,6 +203,7 @@ class OgNotificationListener : NotificationListenerService() {
         val current = controller
         val data = current?.metadata
         store.follow(if (current != null && data != null) track(current, data) else null)
+        store.player = current?.transportControls
         if (current?.playbackState?.state != PlaybackState.STATE_PLAYING || data == null) return store.play(null)
         val cover: Bitmap? = data.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: data.getBitmap(MediaMetadata.METADATA_KEY_ART)
         store.play(

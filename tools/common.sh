@@ -15,6 +15,8 @@ booted() { a wait-for-device; for _ in $(seq 60); do [[ $(sh_ getprop sys.boot_c
 stopped() { open "$1"; if wait_top focus.BlockActivity 8; then ok "$2"; else bad "$2 (on screen: $(top))"; fi; sh_ input keyevent HOME; sleep 2; }
 fresh_install() {
   a root > /dev/null; sleep 2; a wait-for-device
+  # A sleeping computer leaves the emulator's clock behind, and a restart would then jump hours ahead.
+  sh_ "date @$(date +%s)" > /dev/null
   a uninstall $app > /dev/null
   a install -g app/build/outputs/apk/debug/app-debug.apk > /dev/null || { echo "install failed"; exit 2; }
   sh_ appops set $app GET_USAGE_STATS allow

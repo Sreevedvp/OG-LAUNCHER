@@ -22,6 +22,12 @@
             android:permission="android.permission.DUMP"
             android:taskAffinity=".probe"
             android:theme="@style/Theme.Og" />
+        <activity
+            android:name=".probe.ProbeWeekly"
+            android:exported="true"
+            android:permission="android.permission.DUMP"
+            android:taskAffinity=".probe"
+            android:theme="@style/Theme.Og" />
         <service
             android:name=".probe.ProbeService"
             android:exported="false"

@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.oglauncher.core.data.RunningLock
 import app.oglauncher.core.data.db.AppRow
 import app.oglauncher.core.design.Og
@@ -49,6 +50,7 @@ import app.oglauncher.core.design.tilt
 import app.oglauncher.core.domain.lock.EarlyExit
 import app.oglauncher.home.R
 import app.oglauncher.home.hub.belowCamera
+import app.oglauncher.home.island.IslandWindow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -67,6 +69,10 @@ fun LockedStart(
 ) {
     val context = LocalContext.current
     BackHandler { }
+    LifecycleResumeEffect(Unit) {
+        IslandWindow.startIsInFront = true
+        onPauseOrDispose { IslandWindow.startIsInFront = false }
+    }
     Column(Modifier.fillMaxSize().belowCamera().navigationBarsPadding().padding(horizontal = Og.wp(24))) {
         Column(Modifier.weight(1f).verticalScroll(scroll)) {
             BasicText(stringResource(R.string.locked_title), Modifier.padding(top = Og.wp(40)), style = Og.text(23f, color = Og.colors.subtle))

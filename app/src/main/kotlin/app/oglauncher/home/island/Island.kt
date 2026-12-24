@@ -54,7 +54,7 @@ import kotlinx.coroutines.delay
 /** Room for the opened island, so the window around it never has to move while it grows. */
 object IslandSize {
     val OpenWidth = 330.dp
-    val OpenHeight = 132.dp
+    val OpenHeight = 158.dp
     val Side = 62.dp
 }
 
@@ -99,10 +99,10 @@ fun Island(lock: RunningLock, accent: Color, camera: Dp, height: Dp, open: Boole
         }
         if (opened > 0.01f) {
             Column(
-                Modifier.size(IslandSize.OpenWidth, IslandSize.OpenHeight).graphicsLayer { alpha = opened }.padding(start = 22.dp, end = 22.dp, top = 14.dp, bottom = 16.dp),
+                Modifier.size(IslandSize.OpenWidth, IslandSize.OpenHeight).graphicsLayer { alpha = opened }.padding(start = 22.dp, end = 22.dp, top = height + 6.dp, bottom = 16.dp),
                 Arrangement.SpaceBetween,
             ) {
-                // Kept to the sides, because the camera sits in the middle of this line.
+                // The line above belongs to the camera and Android's status icons.
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
                     Label(stringResource(R.string.focus_label), 14f, Color.White.copy(alpha = 0.6f))
                     Label(stringResource(R.string.island_of, clock(lock.durationMs)), 14f, Color.White.copy(alpha = 0.6f))

@@ -95,6 +95,7 @@ class IslandWindow(private val context: Context) : LifecycleOwner, SavedStateReg
                         val wait = current.leftNow() - moment
                         if (moment != Long.MAX_VALUE && wait < 0) continue
                         if (moment != Long.MAX_VALUE) delay(wait)
+                        if (startIsInFront) continue
                         resize(place, big = true)
                         open = true
                     }
@@ -169,7 +170,11 @@ class IslandWindow(private val context: Context) : LifecycleOwner, SavedStateReg
         registry.currentState = Lifecycle.State.DESTROYED
     }
 
-    private companion object {
-        const val CLOSES_AFTER_MS = 5_000L
+    companion object {
+        /** The locked Start shows the time itself, so the island stays small there. */
+        @Volatile
+        var startIsInFront = false
+
+        private const val CLOSES_AFTER_MS = 5_000L
     }
 }

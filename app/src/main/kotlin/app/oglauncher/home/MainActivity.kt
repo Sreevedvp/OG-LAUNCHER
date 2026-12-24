@@ -322,5 +322,5 @@ private fun MusicPlayer(state: LauncherState, lock: RunningLock, viewModel: Laun
     // Only a music app that may be used during this lock can be opened.
     val names = listOfNotNull(track?.packageName, viewModel.musicApp)
     val app = names.firstNotNullOfOrNull { name -> state.apps.firstOrNull { it.packageName == name && name in lock.allowed } }
-    LockPlayer(track, app?.let { { actions.open(it) } })
+    LockPlayer(track, viewModel.liveStore::press, app?.let { { actions.open(it) } })
 }
