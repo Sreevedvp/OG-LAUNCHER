@@ -83,7 +83,7 @@ import app.oglauncher.home.art.AppSymbol
 import app.oglauncher.home.art.rememberAppArt
 import app.oglauncher.home.hub.belowCamera
 import app.oglauncher.home.live.LiveContent
-import app.oglauncher.home.live.TallyHero
+import app.oglauncher.home.live.HeroPager
 import app.oglauncher.home.live.TileBack
 import app.oglauncher.home.live.TileBackFace
 import kotlin.random.Random
@@ -118,6 +118,8 @@ fun StartScreen(
     onUnpin: (AppRow) -> Unit,
     onResize: (StartTile) -> Unit,
     onReorder: (List<String>) -> Unit,
+    /** The big tile now shows lock time, or screen time. */
+    onHeroFace: (isLock: Boolean) -> Unit,
     /** Asks which folder a tile should go into. */
     onFolder: (StartTile) -> Unit,
     modifier: Modifier = Modifier,
@@ -168,7 +170,7 @@ fun StartScreen(
                         tile = tile,
                         position = position,
                         metrics = metrics,
-                        hero = { TallyHero(live.tally, byPackage::get) },
+                        hero = { HeroPager(live, moving = awake && active && editing == null, byPackage::get, onHeroFace) },
                         editing = editing,
                         turnstile = turnstile,
                         firstVisibleRow = { (scroll.value / stepPx).toInt() },

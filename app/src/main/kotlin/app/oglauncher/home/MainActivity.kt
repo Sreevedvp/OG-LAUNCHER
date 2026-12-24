@@ -45,6 +45,7 @@ import app.oglauncher.core.data.db.FolderRow
 import app.oglauncher.core.design.Accent
 import app.oglauncher.core.design.OgTheme
 import app.oglauncher.core.design.TileStyle
+import app.oglauncher.core.domain.tiles.TileSize
 import app.oglauncher.core.design.Turnstile
 import app.oglauncher.home.applist.AppListScreen
 import app.oglauncher.home.art.LocalAppArt
@@ -60,6 +61,7 @@ import app.oglauncher.home.start.ChooseFolder
 import app.oglauncher.home.start.Dock
 import app.oglauncher.home.start.FolderSheet
 import app.oglauncher.home.start.StartScreen
+import app.oglauncher.home.stats.StatsActivity
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -135,6 +137,7 @@ private fun Locked(state: LauncherState, lock: RunningLock, viewModel: LauncherV
     var lockSheet by remember { mutableStateOf(false) }
     var folder by rememberSaveable { mutableStateOf<String?>(null) }
     var filing by remember { mutableStateOf<String?>(null) }
+    var heroShowsLock by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
     LifecycleResumeEffect(Unit) {
         viewModel.guard()
@@ -174,6 +177,7 @@ private fun Launcher(state: LauncherState, viewModel: LauncherViewModel, homePre
     var lockSheet by remember { mutableStateOf(false) }
     var folder by rememberSaveable { mutableStateOf<String?>(null) }
     var filing by remember { mutableStateOf<String?>(null) }
+    var heroShowsLock by remember { mutableStateOf(false) }
     val live by viewModel.live.collectAsStateWithLifecycle()
     val resumed = LocalLifecycleOwner.current.lifecycle.currentStateAsState().value.isAtLeast(Lifecycle.State.RESUMED)
 
@@ -187,7 +191,10 @@ private fun Launcher(state: LauncherState, viewModel: LauncherViewModel, homePre
         hub = false
         scope.launch {
             turnstile.leave(app.key)
-            if (!actions.open(app)) {
+            // The big tile leads to the page it is showing.
+            val isLockTime = heroShowsLock && state.tiles.any { it.app.key == app.key && it.size == TileSize.HERO }
+            val opened = if (isLockTime) actions.start(StatsActivity.lockIntent(context)) else actions.open(app)
+            if (!opened) {
                 turnstile.arrive()
                 opening = false
             }
@@ -266,6 +273,7 @@ private fun Launcher(state: LauncherState, viewModel: LauncherViewModel, homePre
                     onResize = { viewModel.resize(it) },
                     onReorder = { viewModel.reorder(it) },
                     onFolder = { filing = it.app.key },
+                    onHeroFace = { heroShowsLock = it },
                 ) {
                     Dock({ lockSheet = true }, { hub = true }, { scope.launch { pager.animateScrollToPage(APPS) } })
                 }

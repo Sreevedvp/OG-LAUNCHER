@@ -106,16 +106,6 @@ private fun PastLockLine(lock: LockRecord) {
     }
 }
 
-/** One line about lock mode on the page for today. */
-@Composable
-fun FocusToday(state: StatsState) {
-    val today = LocalDate.now()
-    Row(Modifier.fillMaxWidth().padding(bottom = Og.wp(20)).tileSurface().padding(Og.wp(16), Og.wp(14)), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-        BasicText(stringResource(R.string.focus_today), style = Og.text(21f, color = Og.colors.onTile))
-        BasicText(minutes(state.locks.filter { it.completed && it.date == today }.sumOf { it.minutes }), style = Og.text(26f, FontWeight.SemiBold, Og.colors.symbol(null)))
-    }
-}
-
 @Composable
 fun WeeklyAlerts(state: StatsState) {
     val review = state.review ?: return

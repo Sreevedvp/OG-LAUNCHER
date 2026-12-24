@@ -20,12 +20,26 @@ fresh_install; find_apps
 tools/sample-backup.sh > "$shots/sample.json"; a push "$shots/sample.json" /sdcard/Download/og-sample.json > /dev/null 2>&1
 
 echo "-- folders"
-at=$(screen | center Phone); sh_ input swipe $at $at 900; sleep 1; shot edit; tap "Put in a folder"; sleep 2; tap "new folder"; sleep 2
+at=$(screen | grep -oE "<node[^>]*content-desc=\"Phone\"[^>]*>" | center Phone); sh_ input swipe $at $at 900; sleep 1; shot edit; tap "Put in a folder"; sleep 2; tap "new folder"; sleep 2
 expect "a tile becomes a folder" "$(screen)" 'content-desc="folder"'
 tap "folder"; sleep 2; tap "add apps"; sleep 2; tap "Chrome"; sleep 1; tap "done"; sleep 1
 expect "an app goes in" "$(screen)" 'content-desc="Chrome"'
 tap "edit"; sleep 1; tap "Folder name"; sh_ input text "Stuff"; sleep 1; sh_ input keyevent BACK; sleep 1; shot folder; tap "done"; sleep 1; sh_ input keyevent HOME; sleep 2; shot start
 expect "it can be renamed" "$(screen)" 'Stuff'
+
+echo "-- the big tile"
+face() { local now; now=$(screen); if grep -q "in 7 days" <<< "$now"; then echo lock; elif grep -q "today" <<< "$now"; then echo tally; fi; }
+until_face() { for _ in 1 2 3 4 5 6 7 8 9 10; do [[ $(face) == "$1" ]] && return 0; sh_ input tap 540 40; sleep 0.7; done; return 1; }
+sh_ input keyevent HOME; sleep 2; sh_ input keyevent HOME; sleep 2
+if until_face lock && until_face tally && until_face lock; then ok "it changes by itself, both ways"; else bad "it changes by itself, both ways"; fi
+shot lockface; moved=0; stayed=0
+for _ in 1 2 3 4 5; do was=$(face); sh_ input swipe 850 400 250 400 150; sleep 1; now=$(face); [[ -n $now && $now != "$was" ]] && moved=$((moved + 1)); [[ -n $now ]] && stayed=$((stayed + 1)); done
+# The tile may also have changed by itself in between, so not every try counts.
+if ((moved >= 3 && stayed == 5)); then ok "a swipe changes it, and Start stays ($moved of 5)"; else bad "a swipe changes it, and Start stays ($moved changed, $stayed stayed)"; fi
+held=0; for n in 1 2 3 4 5; do sh_ input keyevent HOME; sleep 1.$n; sh_ input swipe 540 450 540 450 1000; sleep 0.7; screen | grep -q 'content-desc="Resize' && held=$((held + 1)); sh_ input keyevent BACK; sleep 1; done
+if [[ $held == 5 ]]; then ok "holding it edits it"; else bad "holding it edits it ($held of 5)"; fi
+until_face lock; sh_ input tap 540 450; sleep 3; if screen | grep -q "past locks"; then ok "a tap on lock time opens the lock page"; else bad "a tap on lock time opens the lock page"; fi
+sh_ input keyevent HOME; sleep 2
 
 echo "-- backup"
 sh_ am start -n $app/.settings.SettingsActivity > /dev/null; sleep 3

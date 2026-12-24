@@ -21,6 +21,10 @@ class AppActions(private val context: Context, private val view: View) {
         launcherApps.startMainActivity(app.component(), Process.myUserHandle(), null, options)
     }
 
+    fun start(intent: Intent): Boolean = attempt {
+        context.startActivity(intent, ActivityOptions.makeScaleUpAnimation(view, 0, 0, view.width, view.height).toBundle())
+    }
+
     fun showInfo(app: AppRow): Boolean = attempt {
         launcherApps.startAppDetailsActivity(app.component(), Process.myUserHandle(), null, null)
     }

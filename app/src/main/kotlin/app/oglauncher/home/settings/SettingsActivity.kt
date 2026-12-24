@@ -170,8 +170,9 @@ private fun SettingsScreen(
             .fillMaxSize()
             .background(Og.colors.background)
             .statusBarsPadding()
-            .verticalScroll(rememberScrollState())
+            // Before scrolling, so nothing can end up below the navigation buttons.
             .navigationBarsPadding()
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = Og.wp(24), vertical = Og.wp(12)),
     ) {
         BasicText(stringResource(R.string.settings_header), style = Og.text(20f, FontWeight.SemiBold))
@@ -398,6 +399,7 @@ private fun HistorySection(settings: OgSettings, model: SettingsViewModel) {
     if (deleted) Help(R.string.delete_done)
 }
 
+
 @Composable
 private fun BackupSection(model: SettingsViewModel) {
     var chosen by remember { mutableStateOf<Uri?>(null) }
@@ -405,21 +407,22 @@ private fun BackupSection(model: SettingsViewModel) {
     val table = rememberLauncherForActivityResult(CreateDocument("text/csv")) { uri -> uri?.let { model.saveBackup(it, csv = true) } }
     val open = rememberLauncherForActivityResult(OpenDocument()) { uri -> chosen = uri }
     Heading(R.string.backup)
-    Help(R.string.backup_help)
-    TextButton(stringResource(R.string.backup_save)) { save.launch("og-launcher-${LocalDate.now()}.json") }
-    TextButton(stringResource(R.string.backup_csv)) { table.launch("og-launcher-usage-${LocalDate.now()}.csv") }
-    // Some file apps do not know JSON files, so any file may be picked. Its content is checked.
-    TextButton(stringResource(R.string.backup_restore)) { open.launch(arrayOf("*/*")) }
-    chosen?.let { uri ->
-        Spacer(Modifier.height(Og.wp(14)))
-        Help(R.string.backup_replace)
+    // Everything that changes takes the place of something, so nothing appears below the edge of the screen.
+    BasicText(
+        stringResource(if (chosen != null) R.string.backup_replace else model.backupResult ?: R.string.backup_help),
+        style = Og.text(19f, color = if (chosen != null || model.backupResult != null) Og.colors.foreground else Og.colors.subtle),
+    )
+    val uri = chosen
+    if (uri != null) {
         TextButton(stringResource(R.string.backup_replace_yes)) {
             model.restoreBackup(uri)
             chosen = null
         }
-    }
-    model.backupResult?.let {
-        Spacer(Modifier.height(Og.wp(14)))
-        Help(it)
+        TextButton(stringResource(R.string.cancel)) { chosen = null }
+    } else {
+        TextButton(stringResource(R.string.backup_save)) { save.launch("og-launcher-${LocalDate.now()}.json") }
+        TextButton(stringResource(R.string.backup_csv)) { table.launch("og-launcher-usage-${LocalDate.now()}.csv") }
+        // Some file apps do not know JSON files, so any file may be picked. Its content is checked.
+        TextButton(stringResource(R.string.backup_restore)) { open.launch(arrayOf("*/*")) }
     }
 }

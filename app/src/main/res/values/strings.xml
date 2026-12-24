@@ -199,7 +199,6 @@
     <string name="no_locks">No locks yet. Finish one and it shows up here.</string>
     <string name="lock_done">finished</string>
     <string name="open_lock">start a lock</string>
-    <string name="focus_today">lock mode today</string>
     <string name="safe_title">safe mode</string>
     <string name="safe_text">OG Launcher stopped several times in a row, so here is a plain list of your apps. Nothing was deleted.</string>
     <string name="safe_retry">try again</string>
@@ -283,4 +282,8 @@
     <string name="backup_failed">The file could not be written.</string>
     <string name="backup_bad">This file is not a complete OG Launcher backup. Nothing was changed.</string>
     <string name="backup_locked">Finish the running lock first.</string>
+    <string name="lock_hero">Lock mode</string>
+    <string name="lock_hero_week">%1$s in 7 days</string>
+    <string name="lock_hero_running">running now</string>
+    <string name="cancel">cancel</string>
 </resources>

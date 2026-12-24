@@ -32,5 +32,7 @@ finish() { echo "== $serial: $([[ $failed == 0 ]] && echo "all passed" || echo "
 # After a home app crashes, Android asks which one to use.
 home() {
   sh_ input keyevent HOME; sleep 4
-  if screen | grep -q "Select a Home app"; then tap "OG Launcher"; sleep 1; screen | grep -q 'text="Always"' && tap "Always"; sleep 4; fi
+  local now; now=$(screen)
+  if grep -q "Select a Home app" <<< "$now"; then tap "OG Launcher"; sleep 1; screen | grep -q 'text="Always"' && tap "Always"; sleep 4
+  elif grep -q "Use OG Launcher as Home" <<< "$now"; then tap "(ALWAYS|Always)"; sleep 4; fi
 }

@@ -7,6 +7,7 @@ import android.content.IntentFilter
 import android.os.BatteryManager
 import androidx.compose.runtime.Immutable
 import androidx.core.content.ContextCompat
+import app.oglauncher.core.data.LockRepository
 import app.oglauncher.core.data.OgSettings
 import app.oglauncher.core.data.SettingsRepository
 import app.oglauncher.core.data.SystemApps
@@ -42,12 +43,26 @@ sealed interface TileBack {
 @Immutable
 data class Tally(val today: DayUsage, val yesterday: DayUsage?)
 
+/** Minutes in finished locks. Kept apart from screen time. */
+@Immutable
+data class FocusTally(
+    /** The last seven days, today last. */
+    val days: List<Pair<LocalDate, Int>> = List(7) { LocalDate.now().minusDays(6L - it) to 0 },
+    val streak: Int = 0,
+    val done: Int = 0,
+    val total: Int = 0,
+    val isRunning: Boolean = false,
+) {
+    val today: Int get() = days.last().second
+}
+
 @Immutable
 data class LiveContent(
     val backs: Map<String, TileBack> = emptyMap(),
     val counts: Map<String, Int> = emptyMap(),
     /** Null until usage access is allowed. */
     val tally: Tally? = null,
+    val focus: FocusTally = FocusTally(),
 ) {
     /** Our own package has two icons; only Stats shows screen time. */
     fun backFor(app: AppRow): TileBack? = backs[app.packageName]?.takeUnless { it is TileBack.ScreenTime && app.activityName != StatsActivity::class.java.name }
@@ -59,12 +74,13 @@ class LiveTiles @Inject constructor(
     store: LiveStore,
     settings: SettingsRepository,
     usage: UsageRepository,
+    private val locks: LockRepository,
     private val systemApps: SystemApps,
 ) {
     private val inputs = combine(store.news, store.playing, battery(), ::Triple)
 
-    val content: Flow<LiveContent> = combine(inputs, settings.settings, usage.today()) { (news, playing, battery), options, today ->
-        if (options.liveTiles) build(news, playing, battery, options, today) else LiveContent(tally = today)
+    val content: Flow<LiveContent> = combine(inputs, settings.settings, usage.today(), focus()) { (news, playing, battery), options, today, focus ->
+        (if (options.liveTiles) build(news, playing, battery, options, today) else LiveContent(tally = today)).copy(focus = focus)
     }.distinctUntilChanged()
 
     private fun build(news: Map<String, AppNews>, playing: NowPlaying?, battery: TileBack.Battery?, options: OgSettings, today: Tally?): LiveContent {
@@ -87,6 +103,14 @@ class LiveTiles @Inject constructor(
     private fun UsageRepository.today(): Flow<Tally?> = dates().flatMapLatest { days(it.minusDays(1), it) }.map { days ->
         if (isAllowed()) Tally(today = days.last(), yesterday = days.first().takeIf { it.millis > 0 }) else null
     }.onStart { emit(null) }
+
+    private fun focus(): Flow<FocusTally> = combine(locks.past, locks.summary, locks.running, dates()) { past, summary, running, today ->
+        val done = past.filter { it.completed }
+        FocusTally(
+            days = List(7) { today.minusDays(6L - it) }.map { day -> day to done.filter { it.date == day }.sumOf { it.minutes } },
+            streak = summary.streakDays, done = summary.completed, total = summary.minutes, isRunning = running != null,
+        )
+    }
 
     /** Emits today, then again at midnight or when the clock is changed. */
     private fun dates(): Flow<LocalDate> = broadcasts(

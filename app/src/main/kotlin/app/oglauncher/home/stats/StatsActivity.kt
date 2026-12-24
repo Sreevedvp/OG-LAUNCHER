@@ -148,7 +148,7 @@ class StatsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        val startPage = if (intent.getBooleanExtra(WEEK, false)) 1 else 0
+        val startPage = intent.getIntExtra(PAGE, 0)
         setContent {
             val state by viewModel.state.collectAsStateWithLifecycle()
             LifecycleResumeEffect(Unit) {
@@ -166,9 +166,12 @@ class StatsActivity : ComponentActivity() {
     }
 
     companion object {
-        private const val WEEK = "week"
-        fun weekIntent(context: Context): Intent =
-            Intent(context, StatsActivity::class.java).putExtra(WEEK, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        private const val PAGE = "page"
+        fun weekIntent(context: Context): Intent = pageIntent(context, 1)
+        fun lockIntent(context: Context): Intent = pageIntent(context, 3)
+
+        private fun pageIntent(context: Context, page: Int): Intent =
+            Intent(context, StatsActivity::class.java).putExtra(PAGE, page).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
     }
 }
 
@@ -258,7 +261,6 @@ private fun Today(state: StatsState, onApp: (String) -> Unit) {
                 day.apps.sumOf { it.opens }.toString() to R.string.fact_opens,
                 day.apps.size.toString() to R.string.fact_apps,
             )
-            FocusToday(state)
         }
         items(day.apps, key = { it.packageName }) { AppLine(it, state.apps[it.packageName], most, onApp) }
     }
