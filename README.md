@@ -2,7 +2,7 @@
 
 A home screen for Android with live tiles, inspired by Windows Phone, and built-in tools to help you use your phone less.
 
-> **Early test version.** It has been tested on emulators running Android 10, 16 and 17, not yet on real phones. Keep your current launcher installed.
+> **Early test version.** Tested on emulators running Android 10 and 17, and now being tried out on real phones. Keep your current launcher installed.
 
 <p>
   <img src="docs/hub.png" width="200" alt="Start with coloured tiles, and the hub opened from below">
@@ -14,7 +14,7 @@ A home screen for Android with live tiles, inspired by Windows Phone, and built-
 
 ## What it does
 
-- **Start:** live tiles you can move and resize, folders, in solid colours, all dark, or one colour.
+- **Start:** live tiles you can move and resize, folders and Android widgets, in solid colours, all dark, or one colour. App logos become plain symbols that match.
 - **All apps:** letters down the side to jump to an app, and search.
 - **Tally:** screen time, unlocks, opens and times of day for today, the week, the month and each app, with weekly alerts and a Monday review.
 - **Share cards:** a picture of your day, week, month or focus time. App names are left off unless you turn them on.
