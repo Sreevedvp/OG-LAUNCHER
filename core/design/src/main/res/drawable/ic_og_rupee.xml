@@ -1,0 +1,6 @@
+<!-- Original OG Launcher artwork: a rupee sign. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2.5" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M6.2,3.8 H17.8 M6.2,8.3 H17.8 M6.2,3.8 H9.6 A4.5,4.5 0 0 1 9.6,12.8 H6.2 L14.6,20.6" />
+</vector>

@@ -86,6 +86,7 @@ class AppArtLoader @Inject constructor(
     private fun create(app: AppRow): AppArt? {
         val known = roles ?: systemApps.roles().also { roles = it }
         known[app.packageName]?.let { return AppArt.Symbol(symbolFor(it), blockFor(it)) }
+        ownSymbols[app.label.lowercase().filter { it.isLetterOrDigit() }]?.let { return it }
         val block = BlockColors.forName(app.key)
 
         val component = ComponentName(app.packageName, app.activityName)
@@ -210,6 +211,9 @@ class AppArtLoader @Inject constructor(
     }
 
     private companion object {
+        /** Drawn by us for apps whose own logo does not work as a symbol. By name, letters and digits only. */
+        val ownSymbols = mapOf("supermoney" to AppArt.Symbol(R.drawable.ic_og_rupee, BlockColors.Violet))
+
         const val GLYPH_PX = 432
     }
 }
