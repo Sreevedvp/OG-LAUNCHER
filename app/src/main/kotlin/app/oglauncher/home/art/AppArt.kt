@@ -19,11 +19,13 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
 import app.oglauncher.core.data.SystemApps
 import app.oglauncher.core.data.SystemRole
 import app.oglauncher.core.data.db.AppRow
 import app.oglauncher.core.design.BlockColors
 import app.oglauncher.core.design.R
+import app.oglauncher.core.domain.icons.GlyphMaker
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -90,23 +92,31 @@ class AppArtLoader @Inject constructor(
         val icon = launcherApps.getActivityList(app.packageName, Process.myUserHandle())
             .firstOrNull { it.componentName == component }
             ?.getIcon(0) ?: return null
-        if (icon !is AdaptiveIconDrawable) return AppArt.Icon(draw(icon, ICON_PX, 1f).asImageBitmap(), block)
+        if (icon !is AdaptiveIconDrawable) return themed(draw(icon, GLYPH_PX, 1f), null, block)
 
         val mono = if (Build.VERSION.SDK_INT >= 33) icon.monochrome else null
         if (mono != null) {
             trim(draw(mono, GLYPH_PX, 1f))?.let {
-                val brand = icon.background?.let(::brandColor)
+                val brand = icon.background?.let(::brandColor)?.let { Color(GlyphMaker.deepen(it.toArgb())) }
                 return AppArt.Glyph(it.asImageBitmap(), brand, brand ?: block)
             }
         }
-        val picture = Bitmap.createBitmap(ICON_PX, ICON_PX, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(picture)
-        // Adaptive icons carry artwork beyond their visible 72 of 108 units.
-        icon.background?.let { drawInto(canvas, it, ICON_PX, 108f / 72f) }
+        val plate = icon.background?.let { draw(it, GLYPH_PX, 108f / 72f) }
+        val whole = plate?.copy(Bitmap.Config.ARGB_8888, true) ?: Bitmap.createBitmap(GLYPH_PX, GLYPH_PX, Bitmap.Config.ARGB_8888)
         // Logos are made for round icons. On a square they may be a little smaller, so none is cut off.
-        icon.foreground?.let { drawInto(canvas, it, ICON_PX, 1.22f) }
-        return AppArt.Picture(picture.asImageBitmap(), block)
+        icon.foreground?.let { drawInto(Canvas(whole), it, GLYPH_PX, 1.22f) }
+        return themed(whole, plate, block)
     }
+
+    /** Any other logo, made into a white symbol on a block of its own colour, like the rest of Start. */
+    private fun themed(icon: Bitmap, plate: Bitmap?, block: Color): AppArt {
+        val glyph = GlyphMaker.make(icon.pixels(), plate?.pixels(), icon.width)
+        val white = Bitmap.createBitmap(glyph.pixels, icon.width, icon.height, Bitmap.Config.ARGB_8888)
+        val own = glyph.block?.let { Color(it) }
+        return AppArt.Glyph((trim(white) ?: white).asImageBitmap(), own, own ?: block)
+    }
+
+    private fun Bitmap.pixels() = IntArray(width * height).also { getPixels(it, 0, width, 0, 0, width, height) }
 
     @DrawableRes
     private fun symbolFor(role: SystemRole): Int = when (role) {
@@ -200,7 +210,6 @@ class AppArtLoader @Inject constructor(
     }
 
     private companion object {
-        const val ICON_PX = 288
         const val GLYPH_PX = 432
     }
 }
