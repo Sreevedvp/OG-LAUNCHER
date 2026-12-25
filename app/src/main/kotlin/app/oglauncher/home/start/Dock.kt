@@ -1,37 +1,83 @@
 package app.oglauncher.home.start
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.oglauncher.core.design.MotionSpec
 import app.oglauncher.core.design.Og
 import app.oglauncher.core.design.R as DesignR
 import app.oglauncher.core.design.tilt
 import app.oglauncher.home.R
+import kotlin.math.abs
 
-/** Waits at the end of Start: lock mode, the hub and all apps. */
+/** Kept free below the last tile, so the floating buttons never cover it at the end. */
+val FLOATING_ROOM = 72.dp
+
+/**
+ * The buttons, floating above the lower edge. They move out of the way while someone scrolls down, and come back
+ * on the way up and at either end.
+ */
 @Composable
-fun Dock(onLock: () -> Unit, onHub: () -> Unit, onApps: () -> Unit, modifier: Modifier = Modifier) {
+fun FloatingDock(scroll: ScrollState, shown: Boolean, onLock: () -> Unit, onHub: () -> Unit, onApps: () -> Unit, modifier: Modifier = Modifier) {
+    var wanted by remember { mutableStateOf(true) }
+    LaunchedEffect(scroll) {
+        var before = scroll.value
+        snapshotFlow { scroll.value to scroll.maxValue }.collect { (now, most) ->
+            val moved = now - before
+            if (now <= 0 || now >= most) wanted = true else if (abs(moved) > SMALL_MOVE) wanted = moved < 0
+            // Small moves add up, so a slow scroll counts too.
+            if (abs(moved) > SMALL_MOVE || now <= 0 || now >= most) before = now
+        }
+    }
+    val away by animateFloatAsState(if (wanted && shown) 0f else 1f, tween(MotionSpec.MOVE_MS, easing = MotionSpec.EaseOut), label = "dock")
+    // Gone means gone: nothing invisible takes a tap.
+    if (away == 1f) return
+    Dock(
+        onLock, onHub, onApps,
+        modifier.navigationBarsPadding().padding(bottom = 16.dp).graphicsLayer {
+            translationY = away * 120.dp.toPx()
+            alpha = 1f - away
+        },
+    )
+}
+
+private const val SMALL_MOVE = 24
+
+/** Lock mode, the hub and all apps. */
+@Composable
+private fun Dock(onLock: () -> Unit, onHub: () -> Unit, onApps: () -> Unit, modifier: Modifier = Modifier) {
     Row(
-        modifier.background(if (Og.colors.light) Color(0xFFE2E2E6) else Color(0xFF1C1C21), CircleShape).padding(6.dp),
+        modifier.shadow(12.dp, CircleShape).background(if (Og.colors.light) Color(0xFFE2E2E6) else Color(0xFF1C1C21), CircleShape).padding(6.dp),
         Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
     ) {
         DockButton(DesignR.drawable.ic_og_lock, R.string.lock_mode, Color.White, Og.colors.accent, onLock)

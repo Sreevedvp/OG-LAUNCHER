@@ -102,7 +102,9 @@ class AppArtLoader @Inject constructor(
         val picture = Bitmap.createBitmap(ICON_PX, ICON_PX, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(picture)
         // Adaptive icons carry artwork beyond their visible 72 of 108 units.
-        listOfNotNull(icon.background, icon.foreground).forEach { drawInto(canvas, it, ICON_PX, 108f / 72f) }
+        icon.background?.let { drawInto(canvas, it, ICON_PX, 108f / 72f) }
+        // Logos are made for round icons. On a square they may be a little smaller, so none is cut off.
+        icon.foreground?.let { drawInto(canvas, it, ICON_PX, 1.22f) }
         return AppArt.Picture(picture.asImageBitmap(), block)
     }
 

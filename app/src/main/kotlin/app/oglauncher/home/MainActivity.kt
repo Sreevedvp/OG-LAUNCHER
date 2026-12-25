@@ -12,7 +12,10 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -27,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -58,7 +62,8 @@ import app.oglauncher.home.hub.HubHost
 import app.oglauncher.home.safety.SafeHome
 import app.oglauncher.home.safety.SafeMode
 import app.oglauncher.home.start.ChooseFolder
-import app.oglauncher.home.start.Dock
+import app.oglauncher.home.start.FLOATING_ROOM
+import app.oglauncher.home.start.FloatingDock
 import app.oglauncher.home.start.FolderSheet
 import app.oglauncher.home.start.StartScreen
 import app.oglauncher.home.stats.StatsActivity
@@ -263,19 +268,23 @@ private fun Launcher(state: LauncherState, viewModel: LauncherViewModel, homePre
             beyondViewportPageCount = 1,
         ) { page ->
             when (page) {
-                START -> StartScreen(
-                    state, live,
-                    active = resumed && pager.currentPage == START && !turnstile.isAway && !hub,
-                    awake = awake,
-                    startScroll, editing, { editing = it }, turnstile,
-                    onOpen = ::open,
-                    onUnpin = { viewModel.unpin(it) },
-                    onResize = { viewModel.resize(it) },
-                    onReorder = { viewModel.reorder(it) },
-                    onFolder = { filing = it.app.key },
-                    onHeroFace = { heroShowsLock = it },
-                ) {
-                    Dock({ lockSheet = true }, { hub = true }, { scope.launch { pager.animateScrollToPage(APPS) } })
+                START -> Box(Modifier.fillMaxSize()) {
+                    StartScreen(
+                        state, live,
+                        active = resumed && pager.currentPage == START && !turnstile.isAway && !hub,
+                        awake = awake,
+                        startScroll, editing, { editing = it }, turnstile,
+                        onOpen = ::open,
+                        onUnpin = { viewModel.unpin(it) },
+                        onResize = { viewModel.resize(it) },
+                        onReorder = { viewModel.reorder(it) },
+                        onFolder = { filing = it.app.key },
+                        onHeroFace = { heroShowsLock = it },
+                    ) { Spacer(Modifier.height(FLOATING_ROOM)) }
+                    FloatingDock(
+                        startScroll, shown = editing == null && !turnstile.isAway,
+                        { lockSheet = true }, { hub = true }, { scope.launch { pager.animateScrollToPage(APPS) } }, Modifier.align(Alignment.BottomCenter),
+                    )
                 }
                 APPS -> AppListScreen(
                     state, list, turnstile,

@@ -6,7 +6,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -47,9 +46,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -335,24 +336,25 @@ private fun SearchBox(onChange: (String) -> Unit, onGo: () -> Unit, modifier: Mo
     LaunchedEffect(Unit) { focus.requestFocus() }
     LaunchedEffect(field) { snapshotFlow { field.text.toString() }.collect(onChange) }
     val hint = stringResource(R.string.search_hint)
+    val accent = Og.colors.accent
+    val line = Og.wp(3)
     BasicTextField(
         state = field,
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = Og.wp(13), vertical = Og.wp(12))
-            .border(Og.wp(2.5f), Og.colors.accent, Og.shape)
-            .background(Color.White, Og.shape)
-            .padding(Og.wp(12), Og.wp(9))
+            .padding(start = Og.wp(24), end = Og.wp(24), top = Og.wp(22), bottom = Og.wp(18))
+            .drawBehind { drawRect(accent, Offset(0f, size.height - line.toPx()), Size(size.width, line.toPx())) }
+            .padding(top = Og.wp(8), bottom = Og.wp(12))
             .focusRequester(focus)
             .semantics { contentDescription = hint },
-        textStyle = Og.text(25f, color = Color.Black),
+        textStyle = Og.text(42f, FontWeight.Light),
         lineLimits = TextFieldLineLimits.SingleLine,
         cursorBrush = SolidColor(Og.colors.accent),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
         onKeyboardAction = { onGo() },
         decorator = { content ->
             Box {
-                if (field.text.isEmpty()) BasicText(hint, style = Og.text(25f, color = Color(0xFF777777)))
+                if (field.text.isEmpty()) BasicText(hint, style = Og.text(42f, FontWeight.Light, Og.colors.subtle))
                 content()
             }
         },
