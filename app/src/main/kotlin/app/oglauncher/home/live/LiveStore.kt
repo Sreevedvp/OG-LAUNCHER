@@ -3,17 +3,22 @@ package app.oglauncher.home.live
 import android.app.Notification
 import android.app.PendingIntent
 import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.graphics.scale
 import app.oglauncher.core.data.AppScope
 import app.oglauncher.home.BuildConfig
@@ -171,16 +176,14 @@ class OgNotificationListener : NotificationListenerService() {
     private val sessions by lazy { getSystemService(MediaSessionManager::class.java) }
     private val me by lazy { ComponentName(this, OgNotificationListener::class.java) }
     private var controller: MediaController? = null
+    private var watched: List<Pair<MediaController, MediaController.Callback>> = emptyList()
 
     private val sessionListener = MediaSessionManager.OnActiveSessionsChangedListener { follow(it.orEmpty()) }
-    private val playback = object : MediaController.Callback() {
-        override fun onMetadataChanged(metadata: MediaMetadata?) = publish()
-        override fun onPlaybackStateChanged(state: PlaybackState?) = publish()
-        override fun onSessionDestroyed() {
-            store.play(null)
-            store.follow(null)
-            store.player = null
-        }
+    /** One for each app, because any of them may start playing next. */
+    private fun watcher() = object : MediaController.Callback() {
+        override fun onMetadataChanged(metadata: MediaMetadata?) = choose()
+        override fun onPlaybackStateChanged(state: PlaybackState?) = choose()
+        override fun onSessionDestroyed() = follow(watched.map { it.first }.filter { it.metadata != null && it.playbackState != null })
     }
 
     override fun onListenerConnected() {
@@ -196,7 +199,7 @@ class OgNotificationListener : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         sessions.removeOnActiveSessionsChangedListener(sessionListener)
-        controller?.unregisterCallback(playback)
+        unwatch()
         controller = null
         store.clear()
     }
@@ -213,16 +216,29 @@ class OgNotificationListener : NotificationListenerService() {
         packageName = nameOf(from),
         title = titleOf(data),
         artist = artistOf(data),
-        isPlaying = from.playbackState?.state == PlaybackState.STATE_PLAYING,
+        isPlaying = from.playbackState?.state in PLAYING,
         positionMs = from.playbackState?.position ?: 0,
         lengthMs = data.getLong(MediaMetadata.METADATA_KEY_DURATION),
         at = from.playbackState?.lastPositionUpdateTime?.takeIf { it > 0 } ?: SystemClock.elapsedRealtime(),
     )
 
     private fun follow(active: List<MediaController>) {
-        controller?.unregisterCallback(playback)
-        controller = active.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING } ?: active.firstOrNull()
-        controller?.registerCallback(playback)
+        unwatch()
+        watched = active.map { it to watcher().also(it::registerCallback) }
+        choose()
+    }
+
+    private fun unwatch() {
+        watched.forEach { (from, watcher) -> from.unregisterCallback(watcher) }
+        watched = emptyList()
+    }
+
+    /** What is playing wins, then what played last, then anything that has a song to show. */
+    private fun choose() {
+        val all = watched.map { it.first }
+        controller = all.firstOrNull { it.playbackState?.state in PLAYING }
+            ?: all.firstOrNull { it.sessionToken == controller?.sessionToken && it.metadata != null }
+            ?: all.firstOrNull { it.metadata != null } ?: all.firstOrNull()
         publish()
     }
 
@@ -233,7 +249,7 @@ class OgNotificationListener : NotificationListenerService() {
         store.player = current?.transportControls
         val title = data?.let(::titleOf)
         if (current == null || data == null || title.isNullOrBlank()) return store.play(null)
-        store.play(NowPlaying(nameOf(current), title, artistOf(data), coverOf(data), current.playbackState?.state == PlaybackState.STATE_PLAYING))
+        store.play(NowPlaying(nameOf(current), title, artistOf(data), coverOf(data), current.playbackState?.state in PLAYING))
     }
 
     // YouTube Music, Spotify and others fill in different fields, so every usual place is tried.
@@ -254,7 +270,29 @@ class OgNotificationListener : NotificationListenerService() {
     /** Our own test player stands in for YouTube Music. */
     private fun nameOf(from: MediaController) = if (BuildConfig.DEBUG && from.packageName == packageName) "com.google.android.apps.youtube.music" else from.packageName
 
-    private companion object {
-        const val COVER_PX = 640
+    companion object {
+        /** A song that is still loading counts as playing. */
+        private val PLAYING = setOf(PlaybackState.STATE_PLAYING, PlaybackState.STATE_BUFFERING)
+
+        fun isAllowed(context: Context): Boolean = NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
+
+        fun openAccess(context: Context) {
+            val list = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+            val ours = if (Build.VERSION.SDK_INT >= 30) {
+                Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                    .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, ComponentName(context, OgNotificationListener::class.java).flattenToString())
+            } else {
+                list
+            }
+            // Not every phone has the page for a single app.
+            runCatching { context.startActivity(ours) }.onFailure { runCatching { context.startActivity(list) } }
+        }
+
+        /** After an update of this app Android sometimes forgets to connect it again. */
+        fun reconnect(context: Context, store: LiveStore) {
+            if (isAllowed(context) && !store.connected.value) runCatching { requestRebind(ComponentName(context, OgNotificationListener::class.java)) }
+        }
+
+        private const val COVER_PX = 640
     }
 }

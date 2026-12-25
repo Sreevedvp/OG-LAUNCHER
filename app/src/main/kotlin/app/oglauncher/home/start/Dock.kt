@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -32,6 +33,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.oglauncher.core.design.MotionSpec
 import app.oglauncher.core.design.Og
@@ -95,4 +97,21 @@ private fun DockButton(icon: Int, label: Int, tint: Color, fill: Color?, onClick
             .semantics { contentDescription = description },
         Alignment.Center,
     ) { Image(painterResource(icon), null, Modifier.size(23.dp), colorFilter = ColorFilter.tint(tint)) }
+}
+
+/** Takes the place of the buttons while Start is being changed. */
+@Composable
+fun AddWidget(shown: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val away by animateFloatAsState(if (shown) 0f else 1f, tween(MotionSpec.MOVE_MS, easing = MotionSpec.EaseOut), label = "add widget")
+    if (away == 1f) return
+    Box(
+        modifier.navigationBarsPadding().padding(bottom = 16.dp)
+            .graphicsLayer {
+                translationY = away * 120.dp.toPx()
+                alpha = 1f - away
+            }
+            .tilt().shadow(12.dp, CircleShape).background(Og.colors.accent, CircleShape)
+            .clickable(remember { MutableInteractionSource() }, null, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 26.dp, vertical = 17.dp),
+    ) { BasicText("+ " + stringResource(R.string.add_widget), style = Og.text(21f, FontWeight.SemiBold, Color.White)) }
 }

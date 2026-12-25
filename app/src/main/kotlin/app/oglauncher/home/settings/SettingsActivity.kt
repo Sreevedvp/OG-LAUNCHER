@@ -348,7 +348,7 @@ private fun LiveSection(settings: OgSettings, model: SettingsViewModel) {
         Help(R.string.notification_help)
     }
     TextButton(stringResource(if (allowed) R.string.notification_access_change else R.string.notification_access)) {
-        context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        OgNotificationListener.openAccess(context)
     }
     TextButton(if (settings.photos.isEmpty()) stringResource(R.string.choose_photos) else stringResource(R.string.change_photos, settings.photos.size)) {
         pick.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))

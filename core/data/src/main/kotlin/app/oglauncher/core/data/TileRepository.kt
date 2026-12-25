@@ -4,6 +4,7 @@ import app.oglauncher.core.data.db.AppRow
 import app.oglauncher.core.data.db.FolderRow
 import app.oglauncher.core.data.db.TileDao
 import app.oglauncher.core.data.db.TileRow
+import app.oglauncher.core.data.db.WidgetKey
 import app.oglauncher.core.domain.tiles.TileSize
 import java.util.UUID
 import javax.inject.Inject
@@ -25,6 +26,7 @@ class TileRepository @Inject constructor(
     suspend fun putInFolder(appKey: String, folder: String) = dao.putInFolder(appKey, folder)
     suspend fun takeOut(appKey: String, folder: String) = dao.takeOut(appKey, folder)
     suspend fun resize(appKey: String, size: TileSize) = dao.resize(appKey, size)
+    suspend fun pinWidget(id: Int, size: TileSize) = dao.pin(WidgetKey.of(id), size)
     suspend fun reorder(appKeys: List<String>) = dao.reorder(appKeys)
 
     /** The first Start screen, arranged like a new Lumia. Runs once, so unpinned tiles stay gone. */

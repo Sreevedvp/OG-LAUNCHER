@@ -14,6 +14,7 @@ import app.oglauncher.core.data.db.SavedClocks
 import app.oglauncher.core.data.db.TileRow
 import app.oglauncher.core.data.db.UnlockRow
 import app.oglauncher.core.data.db.UsageSessionRow
+import app.oglauncher.core.data.db.WidgetKey
 import app.oglauncher.core.domain.tiles.TileSize
 import java.io.IOException
 import java.io.InputStream
@@ -53,7 +54,7 @@ internal object BackupFile {
         json.name("version").value(VERSION)
         table("settings", settings.toList()) { listOf(it.first, it.second) }
         table("app", all.apps) { listOf(it.key, it.packageName, it.activityName, it.label, it.isSystem, it.installedAt, it.removedAt) }
-        table("tile", all.tiles) { listOf(it.appKey, it.size, it.position, it.folder) }
+        table("tile", all.tiles.filter { WidgetKey.idOf(it.appKey) == null }) { listOf(it.appKey, it.size, it.position, it.folder) }
         table("folder", all.folders) { listOf(it.key, it.name) }
         table("session", all.sessions) { listOf(it.packageName, it.startAt, it.endAt) }
         table("unlock", all.unlocks) { listOf(it.at) }

@@ -317,4 +317,11 @@
     <string name="advice_background">Turn off battery optimisation for OG Launcher.</string>
     <string name="advice_bug">Share the log so it can be fixed.</string>
     <string name="last_played">last played</string>
+    <string name="music_access_text">Allow notification access to see your song. The buttons work without it.</string>
+    <string name="music_access">allow notification access</string>
+    <string name="need_music">For MP3 mode: allow notification access, to show the song</string>
+    <string name="widgets">widgets</string>
+    <string name="add_widget">add a widget</string>
+    <string name="widgets_none">None of your apps has a widget.</string>
+    <string name="widget_gone">This widget is not available</string>
 </resources>

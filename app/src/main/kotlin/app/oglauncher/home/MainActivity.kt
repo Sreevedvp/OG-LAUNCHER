@@ -1,5 +1,6 @@
 package app.oglauncher.home
 
+import android.appwidget.AppWidgetProviderInfo
 import android.content.Intent
 import android.os.Bundle
 import android.os.PowerManager
@@ -51,7 +52,9 @@ import androidx.lifecycle.compose.currentStateAsState
 import app.oglauncher.core.data.RunningLock
 import app.oglauncher.core.data.db.AppRow
 import app.oglauncher.core.data.db.FolderRow
+import app.oglauncher.core.data.db.WidgetKey
 import app.oglauncher.core.design.Accent
+import app.oglauncher.core.design.MotionSpec
 import app.oglauncher.core.design.Og
 import app.oglauncher.core.design.OgTheme
 import app.oglauncher.core.design.TileStyle
@@ -65,14 +68,18 @@ import app.oglauncher.home.focus.LockSheet
 import app.oglauncher.home.focus.LockedStart
 import app.oglauncher.home.hub.HubButtons
 import app.oglauncher.home.hub.HubHost
+import app.oglauncher.home.live.OgNotificationListener
 import app.oglauncher.home.safety.SafeHome
 import app.oglauncher.home.safety.SafeMode
+import app.oglauncher.home.start.AddWidget
 import app.oglauncher.home.start.ChooseFolder
 import app.oglauncher.home.start.FLOATING_ROOM
 import app.oglauncher.home.start.FloatingDock
 import app.oglauncher.home.start.FolderSheet
 import app.oglauncher.home.start.StartScreen
 import app.oglauncher.home.stats.StatsActivity
+import app.oglauncher.home.widget.WidgetAdder
+import app.oglauncher.home.widget.WidgetSheet
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -83,6 +90,7 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     private val viewModel: LauncherViewModel by viewModels()
     private val homePresses = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    private val adder by lazy { WidgetAdder(this, viewModel.widgets, viewModel::pinWidget) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -100,6 +108,7 @@ class MainActivity : ComponentActivity() {
             }
             return
         }
+        savedInstanceState?.let { adder.pending = it.getInt(PENDING_WIDGET, WidgetAdder.NONE) }
         if (SafeMode.historyWasReplaced) {
             SafeMode.historyWasReplaced = false
             Toast.makeText(this, R.string.history_replaced, Toast.LENGTH_LONG).show()
@@ -117,7 +126,7 @@ class MainActivity : ComponentActivity() {
                 OgTheme(Accent.named(state.settings.accent), state.settings.lightTheme, state.settings.softTiles, TileStyle.named(state.settings.tileStyle)) {
                     val running = lock
                     if (running == null) {
-                        Launcher(state, viewModel, homePresses)
+                        Launcher(state, viewModel, homePresses, adder::add)
                     } else {
                         // Black whatever the theme: a dark pixel costs an OLED screen almost nothing.
                         OgTheme(Accent.named(state.settings.accent), light = false, soft = state.settings.softTiles, TileStyle.DARK) {
@@ -129,12 +138,35 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        if (!SafeMode.isOn(this)) viewModel.widgets.listen(true)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!SafeMode.isOn(this)) viewModel.widgets.listen(false)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        if (!SafeMode.isOn(this)) outState.putInt(PENDING_WIDGET, adder.pending)
+    }
+
+    // Widget settings screens can only be opened the old way.
+    @Deprecated("Deprecated in Java")
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (SafeMode.isOn(this) || !adder.onResult(requestCode, resultCode)) super.onActivityResult(requestCode, resultCode, data)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.hasCategory(Intent.CATEGORY_HOME)) homePresses.tryEmit(Unit)
     }
 }
 
+private const val PENDING_WIDGET = "pending_widget"
 private const val START = 0
 private const val APPS = 1
 private const val REST_AFTER_MS = 40_000L
@@ -172,7 +204,7 @@ private fun Locked(state: LauncherState, lock: RunningLock, viewModel: LauncherV
 }
 
 @Composable
-private fun Launcher(state: LauncherState, viewModel: LauncherViewModel, homePresses: SharedFlow<Unit>) {
+private fun Launcher(state: LauncherState, viewModel: LauncherViewModel, homePresses: SharedFlow<Unit>, onAddWidget: (AppWidgetProviderInfo) -> Unit) {
     val context = LocalContext.current
     val view = LocalView.current
     val actions = remember(context, view) { AppActions(context, view) }
@@ -186,6 +218,7 @@ private fun Launcher(state: LauncherState, viewModel: LauncherViewModel, homePre
     var query by rememberSaveable { mutableStateOf<String?>(null) }
     var hub by remember { mutableStateOf(false) }
     var lockSheet by remember { mutableStateOf(false) }
+    var widgetSheet by remember { mutableStateOf(false) }
     var folder by rememberSaveable { mutableStateOf<String?>(null) }
     var filing by remember { mutableStateOf<String?>(null) }
     var heroShowsLock by remember { mutableStateOf(false) }
@@ -193,6 +226,8 @@ private fun Launcher(state: LauncherState, viewModel: LauncherViewModel, homePre
     val resumed = LocalLifecycleOwner.current.lifecycle.currentStateAsState().value.isAtLeast(Lifecycle.State.RESUMED)
 
     fun open(app: AppRow) {
+        // A widget handles its own taps.
+        if (WidgetKey.idOf(app.key) != null) return
         if (FolderRow.isKey(app.key)) {
             folder = app.key
             return
@@ -229,9 +264,10 @@ private fun Launcher(state: LauncherState, viewModel: LauncherViewModel, homePre
     }
     LaunchedEffect(homePresses) {
         homePresses.collect {
-            if (hub || lockSheet || folder != null || filing != null) {
+            if (hub || lockSheet || widgetSheet || folder != null || filing != null) {
                 folder = null
                 filing = null
+                widgetSheet = false
                 hub = false
                 lockSheet = false
             } else {
@@ -252,6 +288,20 @@ private fun Launcher(state: LauncherState, viewModel: LauncherViewModel, homePre
         awake = false
     }
 
+    // A new widget lands at the end, which may be out of sight.
+    var settled by rememberSaveable { mutableStateOf(false) }
+    val widgetCount = state.tiles.count { it.widgetId != null }
+    var knownWidgets by rememberSaveable { mutableIntStateOf(widgetCount) }
+    LaunchedEffect(widgetCount, state.loaded) {
+        if (!state.loaded) return@LaunchedEffect
+        if (settled && widgetCount == knownWidgets + 1) {
+            delay(MotionSpec.MOVE_MS.toLong())
+            startScroll.animateScrollTo(startScroll.maxValue)
+        }
+        knownWidgets = widgetCount
+        settled = true
+    }
+
     HubHost(
         state.settings.ownNavBar, hub, { hub = it }, viewModel.liveStore, state.apps,
         HubButtons(
@@ -265,7 +315,7 @@ private fun Launcher(state: LauncherState, viewModel: LauncherViewModel, homePre
                 }
             },
         ),
-        canPullDown = { pager.currentPage == START && startScroll.value == 0 && editing == null && !opening && !lockSheet && folder == null && filing == null },
+        canPullDown = { pager.currentPage == START && startScroll.value == 0 && editing == null && !opening && !lockSheet && !widgetSheet && folder == null && filing == null },
     ) {
         HorizontalPager(
             pager,
@@ -285,10 +335,17 @@ private fun Launcher(state: LauncherState, viewModel: LauncherViewModel, homePre
                         onResize = { viewModel.resize(it) },
                         onReorder = { viewModel.reorder(it) },
                         onFolder = { filing = it.app.key },
+                        widgets = viewModel.widgets,
                         onHeroFace = { heroShowsLock = it },
-                    ) { Spacer(Modifier.height(FLOATING_ROOM)) }
+                    ) {
+                        Spacer(Modifier.height(FLOATING_ROOM))
+                    }
                     // Tiles scroll away below the status bar, not through its clock and symbols.
                     Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(Og.colors.background))
+                    AddWidget(editing != null, {
+                        editing = null
+                        widgetSheet = true
+                    }, Modifier.align(Alignment.BottomCenter))
                     FloatingDock(
                         startScroll, shown = editing == null && !turnstile.isAway,
                         { lockSheet = true }, { hub = true }, { scope.launch { pager.animateScrollToPage(APPS) } }, Modifier.align(Alignment.BottomCenter),
@@ -314,6 +371,10 @@ private fun Launcher(state: LauncherState, viewModel: LauncherViewModel, homePre
             }
         }
         LockSheet(lockSheet) { lockSheet = false }
+        WidgetSheet(widgetSheet, viewModel.widgets, { widgetSheet = false }) {
+            widgetSheet = false
+            onAddWidget(it)
+        }
         val folderName = stringResource(R.string.folder)
         FolderSheet(
             state.tiles.firstOrNull { it.app.key == folder }, state.groups.flatMap { it.items }, onClose = { folder = null },
@@ -348,5 +409,11 @@ private fun MusicPlayer(state: LauncherState, lock: RunningLock, viewModel: Laun
     // Only a music app that may be used during this lock can be opened.
     val names = listOfNotNull(track?.packageName) + played.keys + listOfNotNull(viewModel.musicApp)
     val app = names.firstNotNullOfOrNull { name -> state.apps.firstOrNull { it.packageName == name && name in lock.allowed } }
-    LockPlayer(track, viewModel.liveStore::press, app?.let { { actions.open(it) } })
+    val context = LocalContext.current
+    var canSee by remember { mutableStateOf(OgNotificationListener.isAllowed(context)) }
+    LifecycleResumeEffect(Unit) {
+        canSee = OgNotificationListener.isAllowed(context)
+        onPauseOrDispose { }
+    }
+    LockPlayer(track, canSee, viewModel.liveStore::press, app?.let { { actions.open(it) } })
 }

@@ -87,6 +87,8 @@ import app.oglauncher.home.live.HeroPager
 import app.oglauncher.home.live.SlidingFaces
 import app.oglauncher.home.live.TileBack
 import app.oglauncher.home.live.TileBackFace
+import app.oglauncher.home.widget.WidgetFace
+import app.oglauncher.home.widget.Widgets
 import kotlin.random.Random
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -119,6 +121,7 @@ fun StartScreen(
     onUnpin: (AppRow) -> Unit,
     onResize: (StartTile) -> Unit,
     onReorder: (List<String>) -> Unit,
+    widgets: Widgets,
     /** The big tile now shows lock time, or screen time. */
     onHeroFace: (isLock: Boolean) -> Unit,
     /** Asks which folder a tile should go into. */
@@ -214,7 +217,8 @@ fun StartScreen(
                             onUnpin(tile.app)
                         },
                         onResize = { onResize(tile) },
-                        onFolder = if (tile.isFolder) null else ({ onFolder(tile) }),
+                        onFolder = if (tile.isFolder || tile.widgetId != null) null else ({ onFolder(tile) }),
+                        widgets = widgets,
                     )
                 }
             }
@@ -267,6 +271,7 @@ private fun Tile(
     onUnpin: () -> Unit,
     onResize: () -> Unit,
     onFolder: (() -> Unit)?,
+    widgets: Widgets,
 ) {
     val art = rememberAppArt(tile.app)
     val blockColor = if (tile.size == TileSize.HERO) BlockColors.Indigo else if (tile.isFolder) BlockColors.Slate else art?.block
@@ -306,7 +311,7 @@ private fun Tile(
                     scaleY = if (held != null) 1.05f else scale
                     alpha = fade
                 }
-                .tilt(enabled = editing == null)
+                .tilt(enabled = editing == null && tile.widgetId == null)
                 .semantics(mergeDescendants = true) {
                     contentDescription = if (count > 0) "${tile.app.label}, $count" else tile.app.label
                     onLongClick(editLabel) { longClick(); true }
@@ -334,6 +339,11 @@ private fun Tile(
                     }
                 },
         ) {
+            val widget = tile.widgetId
+            if (widget != null) {
+                WidgetFace(widget, widgets, editing != null, onLongClick)
+                return@Box
+            }
             val front: @Composable () -> Unit = {
                 OnBlock { Box(Modifier.fillMaxSize().block(blockColor)) {
                     if (tile.size == TileSize.HERO) hero() else TileFace(tile, art, metrics, count)

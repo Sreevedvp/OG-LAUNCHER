@@ -43,6 +43,7 @@ import app.oglauncher.core.design.R as DesignR
 import app.oglauncher.core.design.tilt
 import app.oglauncher.home.R
 import app.oglauncher.home.live.MusicButton
+import app.oglauncher.home.live.OgNotificationListener
 import app.oglauncher.home.live.Track
 import java.util.Locale
 import kotlinx.coroutines.delay
@@ -69,14 +70,14 @@ private class Player(context: Context, private val direct: (MusicButton) -> Bool
 
 /** The phone as a music player: black, plain text, five buttons. */
 @Composable
-fun LockPlayer(track: Track?, press: (MusicButton) -> Boolean, onChooseMusic: (() -> Unit)?) {
+fun LockPlayer(track: Track?, canSee: Boolean, press: (MusicButton) -> Boolean, onChooseMusic: (() -> Unit)?) {
     val context = LocalContext.current
     val player = remember { Player(context, press) }
     var volume by remember { mutableFloatStateOf(player.volume) }
     val playing = track?.isPlaying == true
     Column(Modifier.fillMaxWidth().padding(top = Og.wp(26)), Arrangement.spacedBy(Og.wp(6))) {
         BasicText(track?.title?.ifBlank { null } ?: stringResource(R.string.no_music), style = Og.text(44f, FontWeight.Light), maxLines = 2, overflow = TextOverflow.Ellipsis)
-        BasicText(track?.artist?.ifBlank { null } ?: stringResource(R.string.no_music_text), style = Og.text(23f, color = Og.colors.subtle), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        BasicText(track?.artist?.ifBlank { null } ?: stringResource(if (canSee) R.string.no_music_text else R.string.music_access_text), style = Og.text(23f, color = Og.colors.subtle), maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (track != null && track.lengthMs > 0) Progress(track)
         Row(Modifier.fillMaxWidth().padding(vertical = Og.wp(18)), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
             Round(DesignR.drawable.ic_og_previous, R.string.music_previous, 84f, false) { player.press(MusicButton.PREVIOUS) }
@@ -89,6 +90,9 @@ fun LockPlayer(track: Track?, press: (MusicButton) -> Boolean, onChooseMusic: ((
             Sign("−", R.string.quieter) { player.louder(false); volume = player.volume }
             Line(volume, Modifier.weight(1f))
             Sign("+", R.string.louder) { player.louder(true); volume = player.volume }
+        }
+        if (!canSee) {
+            WideButton(stringResource(R.string.music_access), { OgNotificationListener.openAccess(context) }, Modifier.padding(top = Og.wp(18)), filled = true)
         }
         if (onChooseMusic != null) WideButton(stringResource(R.string.choose_music), onChooseMusic, Modifier.padding(top = Og.wp(18)))
     }

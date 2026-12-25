@@ -14,6 +14,13 @@ enum class TileSize(private val columns: Int, private val rows: Int) {
     /** Cells are bigger in the four column grid, so a hero needs fewer rows there. */
     fun rowsIn(grid: Int): Int = if (this == HERO && grid <= 4) 3 else rows
 
+    /** Widgets need room to be useful, so they skip the smallest size. */
+    fun nextForWidget(): TileSize = when (this) {
+        SMALL, HERO -> MEDIUM
+        MEDIUM -> WIDE
+        WIDE -> HERO
+    }
+
     /** The order the resize button steps through. */
     fun next(allowHero: Boolean = false): TileSize = when (this) {
         MEDIUM -> SMALL

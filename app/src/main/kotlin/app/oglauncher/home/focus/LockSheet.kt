@@ -81,7 +81,7 @@ private fun ColumnScope.Setup(
             BasicText("+ " + stringResource(R.string.add_apps), style = Og.text(21f, FontWeight.SemiBold, Og.colors.symbol(null)))
         }
         PlayerSwitch(state.settings.lockPlayer) { model.setPlayer(it) }
-        Requirements(model) { ready = it }
+        Requirements(model, state.settings.lockPlayer) { ready = it }
     }
     WideButton(stringResource(R.string.start_lock), { model.startLock(minutes, onStarted) }, Modifier.padding(top = Og.wp(16)), filled = true, enabled = ready)
 }

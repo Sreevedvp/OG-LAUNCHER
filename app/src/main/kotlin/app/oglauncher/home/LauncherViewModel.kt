@@ -15,6 +15,7 @@ import app.oglauncher.core.data.TileRepository
 import app.oglauncher.core.data.UsageRepository
 import app.oglauncher.core.data.db.AppRow
 import app.oglauncher.core.data.db.FolderRow
+import app.oglauncher.core.data.db.WidgetKey
 import app.oglauncher.core.domain.apps.AppIndex
 import app.oglauncher.core.domain.apps.LetterGroup
 import app.oglauncher.core.domain.tiles.TileSize
@@ -23,7 +24,9 @@ import app.oglauncher.home.focus.GuardService
 import app.oglauncher.home.live.LiveContent
 import app.oglauncher.home.live.LiveStore
 import app.oglauncher.home.live.LiveTiles
+import app.oglauncher.home.live.OgNotificationListener
 import app.oglauncher.home.stats.StatsActivity
+import app.oglauncher.home.widget.Widgets
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -41,6 +44,7 @@ import kotlinx.coroutines.launch
 /** A folder is a tile too: [app] then carries its key and name, and [inside] its apps. */
 data class StartTile(val app: AppRow, val size: TileSize, val showsDate: Boolean, val inside: List<AppRow> = emptyList()) {
     val isFolder: Boolean get() = FolderRow.isKey(app.key)
+    val widgetId: Int? get() = WidgetKey.idOf(app.key)
 }
 
 data class LauncherState(
@@ -67,6 +71,7 @@ class LauncherViewModel @Inject constructor(
     liveTiles: LiveTiles,
     val liveStore: LiveStore,
     val art: AppArtLoader,
+    val widgets: Widgets,
 ) : ViewModel() {
 
     val state: StateFlow<LauncherState> = combine(
@@ -81,6 +86,7 @@ class LauncherViewModel @Inject constructor(
             apps = apps,
             groups = AppIndex.group(apps) { it.label },
             tiles = rows.filter { it.folder == null }.mapNotNull { tile ->
+                WidgetKey.idOf(tile.appKey)?.let { id -> return@mapNotNull StartTile(AppRow(tile.appKey, "", "", widgets.label(id), false, 0), tile.size, false) }
                 folders.firstOrNull { it.key == tile.appKey }?.let { folder ->
                     val inside = rows.filter { it.folder == folder.key }.mapNotNull { byKey[it.appKey] }
                     // With every app in it uninstalled there is nothing to show.
@@ -106,6 +112,7 @@ class LauncherViewModel @Inject constructor(
 
     /** Brings the guard back if the phone stopped it. */
     fun guard() = viewModelScope.launch {
+        OgNotificationListener.reconnect(context, liveStore)
         lockRepository.checkpoint()
         if (lockRepository.running.first() != null || limitRepository.rules.first().isNotEmpty()) GuardService.ensure(context)
     }
@@ -120,8 +127,12 @@ class LauncherViewModel @Inject constructor(
 
     fun refreshUsage() = viewModelScope.launch { usageRepository.refresh() }
     fun pin(app: AppRow) = viewModelScope.launch { tileRepository.pin(app.key) }
-    fun unpin(app: AppRow) = viewModelScope.launch { tileRepository.unpin(app.key) }
-    fun resize(tile: StartTile) = viewModelScope.launch { tileRepository.resize(tile.app.key, tile.size.next(allowHero = tile.app.activityName == StatsActivity::class.java.name)) }
+    fun pinWidget(id: Int, size: TileSize) = viewModelScope.launch { tileRepository.pinWidget(id, size) }
+    fun unpin(app: AppRow) = viewModelScope.launch {
+        tileRepository.unpin(app.key)
+        WidgetKey.idOf(app.key)?.let(widgets::delete)
+    }
+    fun resize(tile: StartTile) = viewModelScope.launch { tileRepository.resize(tile.app.key, if (tile.widgetId != null) tile.size.nextForWidget() else tile.size.next(allowHero = tile.app.activityName == StatsActivity::class.java.name)) }
     fun reorder(keys: List<String>) = viewModelScope.launch { tileRepository.reorder(keys) }
     fun createFolder(name: String, first: String) = viewModelScope.launch { tileRepository.createFolder(name, first) }
     fun renameFolder(folder: String, name: String) = viewModelScope.launch { tileRepository.rename(folder, name) }

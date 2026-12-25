@@ -37,7 +37,7 @@ interface TileDao {
     /** Tiles of removed apps are hidden, and return if the app does. */
     @Query(
         """SELECT tile.* FROM tile LEFT JOIN app ON app.`key` = tile.appKey
-           WHERE (app.`key` IS NOT NULL AND app.removedAt IS NULL) OR tile.appKey LIKE 'folder:%'
+           WHERE (app.`key` IS NOT NULL AND app.removedAt IS NULL) OR tile.appKey LIKE 'folder:%' OR tile.appKey LIKE 'widget:%'
            ORDER BY tile.position""",
     )
     fun observe(): Flow<List<TileRow>>

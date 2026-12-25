@@ -98,6 +98,7 @@ import app.oglauncher.home.art.AppSymbol
 import app.oglauncher.home.art.LocalAppArt
 import app.oglauncher.home.art.rememberAppArt
 import app.oglauncher.home.live.LiveStore
+import app.oglauncher.home.live.OgNotificationListener
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -255,7 +256,7 @@ private fun LockPage(state: FocusState, model: FocusViewModel) {
             BasicText(clock(minutes * 60_000L).takeIf { minutes > 5 } ?: "5m", style = Og.text(88f, FontWeight.Light, Og.colors.symbol(null)))
             Choices(listOf(5, 15, 25, 45, 60, 90, 120, 240), minutes, ::lengthName) { minutes = it }
             PlayerSwitch(state.settings.lockPlayer) { model.setPlayer(it) }
-            Requirements(model) { ready = it }
+            Requirements(model, state.settings.lockPlayer) { ready = it }
             WideButton(
                 stringResource(R.string.start_lock),
                 { model.startLock(minutes) { context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
@@ -289,7 +290,7 @@ private fun Summary(summary: LockSummary) {
 
 /** Lists only what is still missing, each with the way to fix it. */
 @Composable
-fun Requirements(model: FocusViewModel, onReady: (Boolean) -> Unit) {
+fun Requirements(model: FocusViewModel, player: Boolean = false, onReady: (Boolean) -> Unit) {
     val context = LocalContext.current
     val roles = remember { context.getSystemService(RoleManager::class.java) }
     val power = remember { context.getSystemService(PowerManager::class.java) }
@@ -306,6 +307,7 @@ fun Requirements(model: FocusViewModel, onReady: (Boolean) -> Unit) {
     val calls = remember(checks) { model.callsAreSafe() }
     val notices = remember(checks) { FocusNotices.allowed(context) }
     val battery = remember(checks) { power.isIgnoringBatteryOptimizations(context.packageName) }
+    val music = remember(checks) { OgNotificationListener.isAllowed(context) }
     onReady(home && usage && calls)
 
     Column(Modifier.padding(top = Og.wp(18)), Arrangement.spacedBy(Og.wp(10))) {
@@ -316,6 +318,7 @@ fun Requirements(model: FocusViewModel, onReady: (Boolean) -> Unit) {
         if (!Settings.canDrawOverlays(context)) Need(R.string.need_island) {
             context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.fromParts("package", context.packageName, null)))
         }
+        if (player && !music) Need(R.string.need_music) { OgNotificationListener.openAccess(context) }
         if (!battery) Need(R.string.need_battery) {
             runCatching { context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
                 .onFailure { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))) }

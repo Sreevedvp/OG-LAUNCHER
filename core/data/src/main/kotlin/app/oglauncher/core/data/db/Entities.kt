@@ -46,3 +46,10 @@ data class FolderRow(@PrimaryKey val key: String, val name: String) {
         fun isKey(key: String) = key.startsWith(PREFIX)
     }
 }
+
+/** An Android widget is a tile too. Its key holds the number Android gave it on this phone. */
+object WidgetKey {
+    private const val PREFIX = "widget:"
+    fun of(id: Int) = PREFIX + id
+    fun idOf(key: String): Int? = if (key.startsWith(PREFIX)) key.removePrefix(PREFIX).toIntOrNull() else null
+}
