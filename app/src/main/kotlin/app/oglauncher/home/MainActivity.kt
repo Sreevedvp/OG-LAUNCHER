@@ -10,11 +10,16 @@ import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
@@ -47,6 +52,7 @@ import app.oglauncher.core.data.RunningLock
 import app.oglauncher.core.data.db.AppRow
 import app.oglauncher.core.data.db.FolderRow
 import app.oglauncher.core.design.Accent
+import app.oglauncher.core.design.Og
 import app.oglauncher.core.design.OgTheme
 import app.oglauncher.core.design.TileStyle
 import app.oglauncher.core.domain.tiles.TileSize
@@ -281,6 +287,8 @@ private fun Launcher(state: LauncherState, viewModel: LauncherViewModel, homePre
                         onFolder = { filing = it.app.key },
                         onHeroFace = { heroShowsLock = it },
                     ) { Spacer(Modifier.height(FLOATING_ROOM)) }
+                    // Tiles scroll away below the status bar, not through its clock and symbols.
+                    Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(Og.colors.background))
                     FloatingDock(
                         startScroll, shown = editing == null && !turnstile.isAway,
                         { lockSheet = true }, { hub = true }, { scope.launch { pager.animateScrollToPage(APPS) } }, Modifier.align(Alignment.BottomCenter),
